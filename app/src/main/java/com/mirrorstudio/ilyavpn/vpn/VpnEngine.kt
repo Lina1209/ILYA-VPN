@@ -15,6 +15,9 @@ interface VpnEngine {
         underlyingInterfaceName: String
     )
 
+    /** Measures HTTP reachability through the active Xray core; returns latency in ms. */
+    suspend fun measureDelay(url: String): Long
+
     /** Safe after partial startup failure; releases the native engine. */
     suspend fun stop()
 }
