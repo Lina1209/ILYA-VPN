@@ -2,7 +2,7 @@
 
 ## Current implementation status
 
-ILYA VPN currently creates an Android `VpnService` interface with default IPv4 and IPv6 routes and explicit IPv4/IPv6 DNS servers. The Xray configuration uses the selected physical interface for its own outbound sockets to reduce the risk of routing those sockets back into the VPN.
+ILYA VPN currently creates an Android `VpnService` interface with default IPv4 and IPv6 routes and explicit IPv4/IPv6 DNS servers. The Xray configuration uses the selected physical interface for its own outbound sockets to reduce the risk of routing those sockets back into the VPN. This is interface binding inside Xray, not Android `Network.bindSocket`; accordingly, the service does not call `VpnService.setUnderlyingNetworks()`, which Android documents for VPN channels explicitly bound to a `Network` object.
 
 These source-level settings are not proof that DNS or user traffic cannot leak. A successful build is not a device-level leak test.
 
