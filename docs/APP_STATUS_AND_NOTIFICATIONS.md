@@ -4,9 +4,11 @@
 
 The Compose screen receives status broadcasts only while the screen is composed. The current status is held in UI memory and resets to the initial label after activity/process recreation.
 
-The service sends status updates for connect, success, failure, cancellation, and disconnect. The UI does not yet query an authoritative service snapshot when it is recreated. Therefore, the screen label alone must not be treated as proof that the native tunnel is still active.
+The service sends status updates for startup, Xray-core startup, failure, cancellation, and disconnect. The UI registers its receiver and queries the service's authoritative current status when the screen is composed; the service replies with its in-memory status. This improves restoration while the service remains alive, but it is not durable state across service/process death.
 
-The service notification is the ongoing foreground-service notification. It currently reports startup and connected text, but it is not yet a complete state-recovery interface.
+The success label is deliberately **“Туннель запущен; связь с сервером не проверена”**. In the pinned AndroidLibXrayLite source, `StartLoop` builds and starts the Xray core and reports that the core is running. It does not establish that the remote VLESS server has completed a successful handshake or that user traffic has passed through it. A future connectivity probe must be implemented and tested before the UI can claim server reachability.
+
+The service notification is the ongoing foreground-service notification. It reports the Xray startup boundary honestly and is not a packet-level connectivity or leak test.
 
 ## Android 13+ notification permission
 
