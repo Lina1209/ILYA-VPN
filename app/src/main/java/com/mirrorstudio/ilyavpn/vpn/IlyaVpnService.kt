@@ -56,7 +56,7 @@ class IlyaVpnService : VpnService() {
         when (intent?.action) {
             ACTION_CONNECT -> {
                 val rawLink = intent.getStringExtra(EXTRA_VLESS_LINK)
-                startForeground(NOTIFICATION_ID, buildNotification("Подготовка защищённого соединения"))
+                startForeground(NOTIFICATION_ID, buildNotification("Подготовка VPN-туннеля"))
                 sendStatus("Подключение…")
                 if (rawLink.isNullOrBlank()) {
                     sendStatus("Не указана ссылка VLESS.")
@@ -179,8 +179,8 @@ class IlyaVpnService : VpnService() {
                 underlyingInterfaceName = interfaceName
             )
 
-            updateNotification("Защищённый туннель запущен")
-            sendStatus("Подключено")
+            updateNotification("Туннель Xray запущен; связь с сервером не проверена")
+            sendStatus("Туннель запущен; связь с сервером не проверена")
         } catch (failure: CancellationException) {
             withContext(NonCancellable) {
                 disconnectResources()
@@ -191,7 +191,7 @@ class IlyaVpnService : VpnService() {
             kotlinx.coroutines.withContext(NonCancellable) {
                 disconnectResources()
             }
-            sendStatus("Не удалось подключиться. Проверьте профиль и сеть.")
+            sendStatus("Не удалось запустить туннель. Проверьте профиль и сеть.")
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }
