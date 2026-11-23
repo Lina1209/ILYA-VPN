@@ -24,6 +24,8 @@ data class VlessLink(
     val fingerprint: String?,
     val path: String?,
     val serviceName: String?,
+    val host: String?,
+    val authority: String?,
     val flow: String?
 ) {
     companion object {
@@ -86,9 +88,15 @@ data class VlessLink(
 
             if (security == "reality") {
                 if (publicKey == null) fail("Для Reality отсутствует публичный ключ pbk")
+                val decodedKey = try {
+                    java.util.Base64.getUrlDecoder().decode(publicKey)
+                } catch (_: IllegalArgumentException) {
+                    fail("Публичный ключ Reality имеет неверный формат")
+                }
+                if (decodedKey.size != 32) fail("Публичный ключ Reality должен содержать 32 байта")
                 if (serverName == null) fail("Для Reality отсутствует имя сервера sni")
-                if (shortId != null && !SHORT_ID_PATTERN.matches(shortId)) {
-                    fail("Short ID должен содержать не более 16 шестнадцатеричных символов")
+                if (shortId != null && (!SHORT_ID_PATTERN.matches(shortId) || shortId.length % 2 != 0)) {
+                    fail("Short ID должен содержать до 16 шестнадцатеричных символов с чётной длиной")
                 }
             }
             if (fingerprint != null && fingerprint !in FINGERPRINTS) {
@@ -103,6 +111,8 @@ data class VlessLink(
 
             val path = query["path"]?.takeIf { it.isNotBlank() }
             val serviceName = query["serviceName"]?.takeIf { it.isNotBlank() }
+            val hostHeader = query["host"]?.takeIf { it.isNotBlank() }
+            val authority = query["authority"]?.takeIf { it.isNotBlank() }
             if (transport == "grpc" && serviceName == null) {
                 fail("Для gRPC необходимо указать serviceName")
             }
@@ -123,6 +133,8 @@ data class VlessLink(
                 fingerprint = fingerprint,
                 path = path,
                 serviceName = serviceName,
+                host = hostHeader,
+                authority = authority,
                 flow = flow
             )
         }
