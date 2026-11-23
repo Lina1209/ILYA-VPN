@@ -68,10 +68,10 @@ class XrayCoreEngine(context: Context) : VpnEngine {
         }
     }
 
-    override suspend fun measureDelay(url: String): Long {
+    override suspend fun measureDelay(url: String): Long = lifecycleMutex.withLock {
         require(url.startsWith("https://")) { "Проверочный адрес должен использовать HTTPS" }
         val active = controller ?: error("Xray ещё не запущен")
-        return withContext(Dispatchers.IO) {
+        withContext(Dispatchers.IO) {
             active.measureDelay(url)
         }
     }
