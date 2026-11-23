@@ -49,3 +49,30 @@ The adapter must not claim connected merely because the service was started or a
 ## Current status
 
 The adapter is not implemented. The AAR is not added to the app. No APK build, real VPN session, traffic-forwarding test, or leak test is claimed.
+
+## Verified upstream API facts (Go source, not generated Java)
+
+The pinned upstream package documentation and source expose these Go symbols:
+
+- `InitCoreEnv(envPath string, key string)`
+- `NewCoreController(handler CoreCallbackHandler) *CoreController`
+- `CoreController.StartLoop(configContent string, tunFd int32) error`
+- `CoreController.StopLoop() error`
+- `CoreController.MeasureDelay(url string) (int64, error)`
+- `CoreController.QueryAllOutboundTrafficStats() string`
+- `CheckVersionX() string`
+
+The callback contract in Go is:
+
+- `Startup() int`
+- `Shutdown() int`
+- `OnEmitStatus(status int, message string) int`
+
+The upstream source sets the process environment key `xray.tun.fd` from the descriptor passed to `StartLoop`; descriptor `0` means no TUN. The source loads the supplied JSON config, creates and starts the Xray core, then calls `Startup` and emits a successful-start status. This confirms a TUN descriptor handoff exists at the Go layer, but it does not prove Android routing, socket-loop prevention, DNS, or IPv6 safety.
+
+References:
+- Upstream pinned release: https://github.com/2dust/AndroidLibXrayLite/releases/tag/v26.11.9
+- Upstream API package index: https://pkg.go.dev/github.com/2dust/AndroidLibXrayLite
+- Upstream implementation: https://github.com/2dust/AndroidLibXrayLite/blob/b5a377087e74eaa34e86718710b04c50f4b767f5/libv2ray_main.go
+
+The generated Java/Kotlin names and callback signatures remain unverified. Do not infer them from Go names or third-party examples.
