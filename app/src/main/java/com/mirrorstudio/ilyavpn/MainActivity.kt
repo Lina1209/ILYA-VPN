@@ -126,7 +126,7 @@ private fun IlyaVpnHome() {
             )
             Spacer(modifier = Modifier.height(28.dp))
             Text(
-                text = "Защищённое подключение",
+                text = "VPN-подключение",
                 style = MaterialTheme.typography.titleLarge
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -187,7 +187,7 @@ private fun IlyaVpnHome() {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Важно: сообщение об отправке запроса не означает, что VPN уже подключён. Фактический результат сообщает системное уведомление службы.",
+                text = "Статус «Туннель запущен» означает, что ядро Xray запустилось и приняло TUN-интерфейс. Доступность VLESS-сервера и фактическая передача трафика требуют отдельной проверки.",
                 style = MaterialTheme.typography.bodySmall
             )
         }
