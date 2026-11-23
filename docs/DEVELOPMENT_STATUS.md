@@ -1,20 +1,23 @@
 # Development status
 
-## Added in scaffold 0.1.0
+## Implemented in the current development branch
 
-- Android Gradle project configuration
-- Kotlin and Jetpack Compose application entry screen
-- Android manifest and VPN service declaration
-- Explicitly non-functional VPN service integration shell
+- Android Gradle project configuration and Jetpack Compose connection screen.
+- Android `VpnService` creates a full-route IPv4/IPv6 TUN interface and configures DNS resolvers.
+- VLESS share-link parser for TCP, WebSocket and gRPC transports with TLS or REALITY validation.
+- Pinned AndroidLibXrayLite/Xray engine adapter; the CI workflow fetches the AAR and verifies its SHA-256 before building.
+- Xray configuration builder for simplified VLESS outbound, REALITY/TLS settings, physical-interface binding, and an explicit Android-TUN-to-VLESS routing rule.
+- Foreground service status broadcasts and cleanup paths for connection failure, user disconnect, and service destruction.
+- Unit tests for VLESS parsing and generated Xray configuration.
+- Documentation for dependency pinning, API review, configuration compatibility, and leak-protection test requirements.
 
-## Not implemented yet
+## Not yet verified
 
-- VPN engine selection and integration
-- TUN file descriptor packet forwarding
-- VLESS configuration parser and protocol support
-- DNS and IPv6 leak protection
-- Split tunneling
-- Connection health checks and truthful connected/disconnected state
-- Automated tests and device validation
+- The current GitHub Actions build and unit tests must complete successfully on the latest commit.
+- A real Android device must confirm the pinned AAR loads, accepts the TUN descriptor, and establishes a connection to a controlled VLESS server.
+- IPv4, IPv6, UDP/TCP DNS, physical-network loss, process termination, and Android VPN lockdown behavior require packet-level/device testing.
+- Seamless Wi-Fi/mobile handover, split tunneling, persistent profile storage, and release signing are not implemented.
 
-Do not distribute this scaffold as a working VPN. The service shell intentionally stops without creating a tunnel.
+## Release gate
+
+Do not describe or distribute this development build as a proven, leak-free VPN until CI passes and the real-device network and failure tests above have been completed and recorded. A successful configuration parse or Xray start callback alone is not proof of end-to-end connectivity or leak protection.
