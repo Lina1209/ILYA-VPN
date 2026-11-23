@@ -30,7 +30,7 @@ data class VlessLink(
         private val UUID_PATTERN =
             Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
         private val SHORT_ID_PATTERN = Regex("^[0-9a-fA-F]{0,16}$")
-        private val FINGERPRINTS = setOf("chrome", "firefox", "safari", "ios", "android", "edge", "random", "就")
+        private val FINGERPRINTS = setOf("chrome", "firefox", "safari", "ios", "android", "edge", "360", "qq", "random")
 
         fun parse(value: String): VlessLink {
             val input = value.trim()
@@ -103,9 +103,6 @@ data class VlessLink(
 
             val path = query["path"]?.takeIf { it.isNotBlank() }
             val serviceName = query["serviceName"]?.takeIf { it.isNotBlank() }
-            if (transport == "ws" && path == null) {
-                // An empty WebSocket path is valid and defaults to "/".
-            }
             if (transport == "grpc" && serviceName == null) {
                 fail("Для gRPC необходимо указать serviceName")
             }
