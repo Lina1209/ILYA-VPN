@@ -23,11 +23,6 @@ object XrayConfigBuilder {
             "Для безопасного подключения VLESS требуется TLS или Reality"
         }
 
-        val user = JSONObject()
-            .put("id", profile.id)
-            .put("encryption", "none")
-        profile.flow?.let { user.put("flow", it) }
-
         val outboundSettings = JSONObject()
             .put("address", profile.address)
             .put("port", profile.port)
