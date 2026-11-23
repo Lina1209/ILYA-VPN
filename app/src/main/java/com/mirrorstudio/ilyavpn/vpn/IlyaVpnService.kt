@@ -20,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -69,7 +70,11 @@ class IlyaVpnService : VpnService() {
     override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)
 
     override fun onRevoke() {
-        serviceScope.launch { disconnect() }
+        // Revocation can be followed immediately by service destruction. Keep
+        // resource teardown alive even if the regular service scope is cancelled.
+        serviceScope.launch {
+            withContext(NonCancellable) { disconnect() }
+        }
         super.onRevoke()
     }
 
@@ -152,6 +157,10 @@ class IlyaVpnService : VpnService() {
                 "Android не принял физическую сеть для VPN"
             }
 
+            // Observe the selected physical network before native startup so
+            // a Wi-Fi/mobile loss during start cannot leave a stale-bound tunnel.
+            monitorPhysicalNetwork(connectivity, network)
+
             val activeEngine = XrayCoreEngine(this)
             engine = activeEngine
             activeEngine.start(
@@ -159,7 +168,6 @@ class IlyaVpnService : VpnService() {
                 tunFileDescriptor = establishedTun.fd,
                 underlyingInterfaceName = interfaceName
             )
-            monitorPhysicalNetwork(connectivity, network)
 
             updateNotification("Защищённый туннель запущен")
             sendStatus("Подключено")
@@ -199,6 +207,9 @@ class IlyaVpnService : VpnService() {
                 if (network == selectedNetwork && physicalNetwork == selectedNetwork) {
                     serviceScope.launch {
                         updateNotification("Физическая сеть потеряна. Безопасное отключение…")
+                        // If startup is still in progress, let its cancellation
+                        // handler release native/TUN resources before final teardown.
+                        connectJob?.cancelAndJoin()
                         disconnect()
                     }
                 }
