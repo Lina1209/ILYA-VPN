@@ -76,6 +76,43 @@ class IlyaVpnService : VpnService() {
     override fun onDestroy() {
         connectJob?.cancel()
         serviceScope.cancel()
+
+        // A completed connection outlives its connect coroutine. Detach its
+        // resources here and stop Xray before closing the Android-owned TUN FD.
+        val activeEngine = engine
+        val activeTun = tunDescriptor
+        engine = null
+        tunDescriptor = null
+
+        networkCallback?.let { callback ->
+            try {
+                connectivityManager?.unregisterNetworkCallback(callback)
+            } catch (_: Exception) {
+                // The callback may already have been removed by Android.
+            }
+        }
+        networkCallback = null
+        physicalNetwork = null
+        connectivityManager = null
+        try {
+            setUnderlyingNetworks(null)
+        } catch (_: Exception) {
+            // The VPN may already have been revoked by the platform.
+        }
+
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                activeEngine?.stop()
+            } catch (_: Exception) {
+                // Still close the TUN descriptor when native shutdown fails.
+            } finally {
+                try {
+                    activeTun?.close()
+                } catch (_: Exception) {
+                    // The platform may already have closed the descriptor.
+                }
+            }
+        }
         super.onDestroy()
     }
 
