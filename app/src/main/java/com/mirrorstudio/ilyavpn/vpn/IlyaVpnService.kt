@@ -7,7 +7,6 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.IBinder
@@ -268,35 +267,35 @@ class IlyaVpnService : VpnService() {
         // wait for another coroutine holding the cleanup mutex.
         connectionGeneration.incrementAndGet()
         resourceCleanupMutex.withLock {
-        val activeEngine = engine
-        engine = null
-        try {
-            activeEngine?.stop()
-        } catch (_: Exception) {
-            // Continue closing the Android-owned TUN descriptor on stop errors.
-        } finally {
+            val activeEngine = engine
+            engine = null
             try {
-                tunDescriptor?.close()
+                activeEngine?.stop()
             } catch (_: Exception) {
-                // Descriptor may already have been closed by the platform.
-            }
-            tunDescriptor = null
-            networkCallback?.let { callback ->
+                // Continue closing the Android-owned TUN descriptor on stop errors.
+            } finally {
                 try {
-                    connectivityManager?.unregisterNetworkCallback(callback)
+                    tunDescriptor?.close()
                 } catch (_: Exception) {
-                    // Callback may already have been unregistered by Android.
+                    // Descriptor may already have been closed by the platform.
+                }
+                tunDescriptor = null
+                networkCallback?.let { callback ->
+                    try {
+                        connectivityManager?.unregisterNetworkCallback(callback)
+                    } catch (_: Exception) {
+                        // Callback may already have been unregistered by Android.
+                    }
+                }
+                networkCallback = null
+                physicalNetwork = null
+                connectivityManager = null
+                try {
+                    setUnderlyingNetworks(null)
+                } catch (_: Exception) {
+                    // The platform may already have revoked this VPN.
                 }
             }
-            networkCallback = null
-            physicalNetwork = null
-            connectivityManager = null
-            try {
-                setUnderlyingNetworks(null)
-            } catch (_: Exception) {
-                // The platform may already have revoked this VPN.
-            }
-        }
         }
     }
 
