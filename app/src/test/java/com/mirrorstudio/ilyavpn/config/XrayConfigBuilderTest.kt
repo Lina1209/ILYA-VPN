@@ -29,6 +29,11 @@ class XrayConfigBuilderTest {
         assertFalse(settings.has("vnext"))
         assertEquals("wlan0", tun.getString("autoOutboundsInterface"))
         assertEquals(1500, tun.getInt("mtu"))
+
+        val route = config.getJSONObject("routing").getJSONArray("rules").getJSONObject(0)
+        assertEquals("field", route.getString("type"))
+        assertEquals("android-tun", route.getJSONArray("inboundTag").getString(0))
+        assertEquals("vless-proxy", route.getString("outboundTag"))
     }
 
     @Test
