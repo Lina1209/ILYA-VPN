@@ -21,6 +21,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Android VPN lifecycle owner.
@@ -126,7 +127,7 @@ class IlyaVpnService : VpnService() {
             updateNotification("Защищённый туннель запущен")
             sendStatus("Подключено")
         } catch (failure: CancellationException) {
-            kotlinx.coroutines.withContext(NonCancellable) {
+            withContext(NonCancellable) {
                 disconnectResources()
             }
             sendStatus("Подключение отменено")
