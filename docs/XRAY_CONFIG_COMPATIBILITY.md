@@ -25,6 +25,10 @@ The pinned TUN configuration supports `mtu` and `autoOutboundsInterface`. On And
 
 This binding is important to prevent Xray's own server connections from looping back into the VPN TUN. If the physical interface cannot be bound, the connection should fail rather than silently use an unbound route.
 
+### Traffic routing
+
+The builder explicitly adds a field routing rule from inbound tag `android-tun` to outbound tag `vless-proxy`. Xray otherwise uses the first outbound as its fallback when no routing rule matches; the explicit rule makes the intended full-tunnel path auditable and testable. Android supplies DNS servers on the VPN interface, so DNS packets arriving through TUN are also forwarded through the VLESS outbound as ordinary UDP/TCP traffic. This is a configuration-level expectation, not proof against DNS leaks; device-level packet tests remain mandatory.
+
 ### REALITY
 
 The pinned configuration uses the `password` key for the client's X25519 public key in `realitySettings`. The builder maps the VLESS share-link `pbk` value to this field. The upstream documentation notes that this field was formerly named `publicKey`.
@@ -34,7 +38,7 @@ The pinned configuration uses the `password` key for the client's X25519 public 
 `XrayConfigBuilderTest` checks:
 
 - simplified VLESS outbound fields;
-- explicit physical-interface binding and MTU;
+- explicit physical-interface binding, MTU, and TUN-to-VLESS routing;
 - REALITY key, SNI, fingerprint, and short ID mapping;
 - rejection of profiles without TLS or REALITY;
 - rejection of invalid interface names;
