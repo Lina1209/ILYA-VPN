@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.IBinder
@@ -190,12 +191,13 @@ class IlyaVpnService : VpnService() {
     }
 
     /**
-     * Fail closed when Android changes the app's default physical network.
+     * Monitor the selected physical internet network, not the app's default
+     * network. The latter can become the VPN overlay itself after TUN setup.
      *
-     * This callback is registered before the TUN is established. Android may
-     * subsequently expose a virtual VPN as the app's default network; that
-     * overlay is ignored, while a different non-VPN default network stops the
-     * tunnel. Seamless interface handover is intentionally not attempted.
+     * This request observes non-VPN networks with internet capability. Only
+     * loss/degradation of the exact selected upstream stops the tunnel; the
+     * appearance of an unrelated second network does not. Seamless handover is
+     * intentionally not attempted.
      */
     private fun monitorPhysicalNetwork(
         connectivity: ConnectivityManager,
@@ -203,19 +205,16 @@ class IlyaVpnService : VpnService() {
         generation: Long
     ) {
         val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                // onAvailable may describe the VPN overlay itself. Wait for the
-                // ordered capabilities callback before deciding whether it is
-                // a new physical default network.
-            }
-
             override fun onCapabilitiesChanged(
                 network: Network,
                 capabilities: NetworkCapabilities
             ) {
                 if (
-                    network != selectedNetwork &&
-                    !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                    network == selectedNetwork &&
+                    (
+                        !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
+                        !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                    )
                 ) {
                     failClosedForNetworkChange(selectedNetwork, generation)
                 }
@@ -227,7 +226,11 @@ class IlyaVpnService : VpnService() {
                 }
             }
         }
-        connectivity.registerDefaultNetworkCallback(callback)
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+        connectivity.registerNetworkCallback(request, callback)
         networkCallback = callback
     }
 
