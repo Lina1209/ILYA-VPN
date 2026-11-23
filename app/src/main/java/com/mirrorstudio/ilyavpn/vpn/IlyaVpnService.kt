@@ -119,6 +119,7 @@ class IlyaVpnService : VpnService() {
 
     private suspend fun connect(rawLink: String, startId: Int) {
         try {
+            networkFailureStarted.set(false)
             disconnectResources()
 
             val profile = VlessLink.parse(rawLink)
