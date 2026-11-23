@@ -137,6 +137,10 @@ class IlyaVpnService : VpnService() {
                 ?.takeIf { it.isNotBlank() }
                 ?: error("Не удалось определить физический сетевой интерфейс")
 
+            // Publish the selected physical network before registering the
+            // callback so even an early loss during TUN creation is observed.
+            physicalNetwork = network
+            connectivityManager = connectivity
             // Register before creating the VPN interface: after establishment,
             // Android may report a virtual VPN as the app's default network.
             monitorPhysicalNetwork(connectivity, network)
@@ -154,8 +158,6 @@ class IlyaVpnService : VpnService() {
                 ?: error("Android не разрешил создать VPN-интерфейс")
 
             tunDescriptor = establishedTun
-            physicalNetwork = network
-            connectivityManager = connectivity
             check(setUnderlyingNetworks(arrayOf(network))) {
                 "Android не принял физическую сеть для VPN"
             }
