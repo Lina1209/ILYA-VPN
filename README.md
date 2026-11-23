@@ -2,46 +2,53 @@
 
 **ILYA VPN — Lina1209 Mirror Studio**
 
-An Android VPN client project focused on secure, transparent and reliable VPN connectivity.
+An Android VPN client project built around Android `VpnService` and a pinned Xray-based VLESS engine.
 
-## Project status
+## Current implementation
 
-This repository is the starting point for the Android application. The initial source code and build configuration will be added in stages and reviewed before any release.
+The repository now contains:
 
-**Important:** The project is not yet a functioning VPN. A VPN service shell or a parsed server link does not prove that traffic is securely routed. A complete implementation requires a verified VPN engine, TUN-to-engine packet forwarding, DNS and IPv6 leak handling, connection-state verification, and device testing.
+- Android Compose connection UI and VLESS profile input.
+- Android VPN permission flow and foreground `VpnService` lifecycle.
+- VLESS link parsing and validation for TCP, WebSocket and gRPC profiles.
+- TLS and REALITY profile mapping into the pinned Xray configuration.
+- Android-owned TUN interface passed to the Xray core.
+- Explicit TUN-to-VLESS routing and outbound binding to the selected physical interface.
+- Physical upstream monitoring with fail-closed teardown when the selected network is lost or loses internet capability.
+- CI checks that fetch the pinned Xray AAR, verify its SHA-256, run unit tests and assemble a debug APK.
+
+## Verification status
+
+A successful CI build proves that the source compiles and the automated unit tests pass. It does **not** prove that a live VPN server connection works on every device or that DNS, IPv4 and IPv6 traffic cannot leak.
+
+Before a production release, the project still requires physical-device tests with a controlled VLESS server, packet-level DNS/IPv4/IPv6 verification, startup and failure testing, and Android Always-on VPN / Block connections without VPN testing. See:
+
+- `docs/DEVELOPMENT_STATUS.md`
+- `docs/LEAK_PROTECTION.md`
+- `docs/PHYSICAL_DEVICE_LEAK_TEST_PLAN.md`
+- `docs/XRAY_CONFIG_COMPATIBILITY.md`
+
+Known limitations include no seamless Wi-Fi/mobile handover, no app-level independent kill switch, and no app-exclusion/allowlisting UI. Android system lockdown is a separate OS setting and is not currently detected by the app.
 
 ## Security principles
 
-- Never commit VPN subscription links, UUIDs, private keys, passwords, signing keys, or other secrets.
-- Keep server credentials out of source code and logs.
+- Never commit VLESS subscription links, UUIDs, private keys, passwords, signing keys, or other secrets.
+- Keep server credentials out of source code, screenshots and logs.
 - Validate imported connection links before use.
-- Do not claim that the app bypasses every restriction or is undetectable.
-- Test DNS, IPv4, IPv6, reconnect, and traffic-routing behavior before calling a build production-ready.
+- Do not claim that the app bypasses every restriction, is anonymous, or is undetectable.
+- Publish only device/OS test results that have actually been observed.
 
-## Planned components
+## Build
 
-- Android application shell and connection UI
-- VPN permission and foreground-service lifecycle
-- VLESS link parser with strict validation
-- Verified VPN engine integration
-- TUN packet forwarding
-- DNS, IPv6, and split-tunneling safeguards
-- Automated tests and release checklist
+The pinned Xray AAR is fetched and verified by CI. For a local Android build:
+
+```bash
+bash scripts/fetch-xray-aar.sh
+./gradlew :app:testDebugUnitTest :app:assembleDebug
+```
+
+The binary `app/libs/libv2ray.aar` is intentionally not committed to Git.
 
 ## Branding
 
 ILYA VPN — Lina1209 Mirror Studio
-
-## License
-
-License and third-party notices will be added after the dependency and engine choices are finalized.
-
-## Подготовка зависимости Xray
-
-Перед локальной Android-сборкой скачайте закреплённую библиотеку и проверьте её контрольную сумму:
-
-```bash
-bash scripts/fetch-xray-aar.sh
-```
-
-Файл `app/libs/libv2ray.aar` намеренно не хранится в Git. CI загружает ту же версию автоматически и проверяет SHA-256 до компиляции.
