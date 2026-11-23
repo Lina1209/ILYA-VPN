@@ -26,6 +26,10 @@ Android's `VpnService.Builder.establish()` returns a ParcelFileDescriptor. Its f
 
 Xray's TUN documentation describes Android support through the same `xray.tun.fd` / `XRAY_TUN_FD` mechanism. It also warns that routing Xray's own outbound sockets back into the TUN can create a network loop. The Android routing/interface-binding behavior therefore needs explicit implementation and device testing.
 
+## Active-core connectivity probe
+
+The pinned Android binding exposes `CoreController.MeasureDelay(url)`. It sends an HTTP request through the running Xray core's own `core.Dial` path and accepts HTTP 200/204 responses. The Android adapter now uses this method after `StartLoop` to distinguish a started tunnel from a successful end-to-end request through the configured outbound. The check targets `https://cp.cloudflare.com/generate_204` and has a 12-second timeout with up to two attempts in the upstream implementation. A failed probe does not disconnect the tunnel; it reports that internet reachability was not verified. This is an application-level reachability check, not a packet-capture leak test and not proof that every app's traffic is routed correctly.
+
 ## What remains unverified
 
 - Runtime behavior of the generated Java/Kotlin API on supported physical Android devices.
