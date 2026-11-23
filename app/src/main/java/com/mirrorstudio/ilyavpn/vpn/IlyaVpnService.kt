@@ -47,6 +47,7 @@ class IlyaVpnService : VpnService() {
             ACTION_CONNECT -> {
                 val rawLink = intent.getStringExtra(EXTRA_VLESS_LINK)
                 startForeground(NOTIFICATION_ID, buildNotification("Подготовка защищённого соединения"))
+                sendStatus("Подключение…")
                 if (rawLink.isNullOrBlank()) {
                     stopWithFailure(startId)
                 } else if (connectJob?.isActive != true) {
@@ -120,11 +121,14 @@ class IlyaVpnService : VpnService() {
             monitorPhysicalNetwork(connectivity, network)
 
             updateNotification("Защищённый туннель запущен")
+            sendStatus("Подключено")
         } catch (failure: CancellationException) {
             disconnectResources()
+            sendStatus("Подключение отменено")
             throw failure
         } catch (_: Exception) {
             disconnectResources()
+            sendStatus("Не удалось подключиться. Проверьте профиль и сеть.")
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }
@@ -161,8 +165,17 @@ class IlyaVpnService : VpnService() {
 
     private suspend fun disconnect(startId: Int = 0) {
         disconnectResources()
+        sendStatus("Отключено")
         stopForeground(STOP_FOREGROUND_REMOVE)
         if (startId != 0) stopSelf(startId) else stopSelf()
+    }
+
+    private fun sendStatus(message: String) {
+        sendBroadcast(
+            Intent(ACTION_STATUS)
+                .setPackage(packageName)
+                .putExtra(EXTRA_STATUS, message)
+        )
     }
 
     private suspend fun disconnectResources() {
@@ -237,6 +250,8 @@ class IlyaVpnService : VpnService() {
         const val ACTION_CONNECT = "com.mirrorstudio.ilyavpn.action.CONNECT"
         const val ACTION_DISCONNECT = "com.mirrorstudio.ilyavpn.action.DISCONNECT"
         const val EXTRA_VLESS_LINK = "com.mirrorstudio.ilyavpn.extra.VLESS_LINK"
+        const val ACTION_STATUS = "com.mirrorstudio.ilyavpn.action.STATUS"
+        const val EXTRA_STATUS = "com.mirrorstudio.ilyavpn.extra.STATUS"
 
         private const val CHANNEL_ID = "ilya_vpn_status"
         private const val NOTIFICATION_ID = 1001
