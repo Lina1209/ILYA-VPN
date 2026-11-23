@@ -59,8 +59,12 @@ class IlyaVpnService : VpnService() {
                 }
             }
             ACTION_DISCONNECT -> {
-                connectJob?.cancel()
-                serviceScope.launch { disconnect(startId) }
+                serviceScope.launch {
+                    // Wait for an in-flight startup to run its cancellation cleanup
+                    // before tearing down the shared engine and TUN descriptor.
+                    connectJob?.cancelAndJoin()
+                    disconnect(startId)
+                }
             }
             else -> stopSelf(startId)
         }
