@@ -87,6 +87,7 @@ data class VlessLink(
             val flow = query["flow"]?.takeIf { it.isNotBlank() }
 
             if (security == "reality") {
+                if (transport == "ws") fail("Reality в этой версии Xray не поддерживает WebSocket")
                 if (publicKey == null) fail("Для Reality отсутствует публичный ключ pbk")
                 val decodedKey = try {
                     java.util.Base64.getUrlDecoder().decode(publicKey)
