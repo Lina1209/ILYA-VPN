@@ -70,4 +70,15 @@ class VlessLinkTest {
         assertEquals("/edge", parsed.path)
     }
 
+    @Test
+    fun rejectsRealityOverWebSocketForPinnedCore() {
+        assertThrows(VlessParseException::class.java) {
+            VlessLink.parse(
+                "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443" +
+                    "?type=ws&security=reality&sni=cdn.example.com" +
+                    "&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+            )
+        }
+    }
+
 }
