@@ -44,4 +44,10 @@ The pinned configuration uses the `password` key for the client's X25519 public 
 - rejection of invalid interface names;
 - WebSocket and gRPC transport settings.
 
+### VLESS server hostname bootstrap
+
+The VLESS `address` may be a hostname. The current builder does not declare a dedicated Xray DNS server or an explicit outbound domain-resolution strategy for resolving that proxy endpoint. The exact bootstrap resolver path used by the pinned Android core and Android process must therefore be verified on a physical device; it must not be assumed to travel inside the established tunnel. A hostname lookup for the VPN server is distinct from user DNS traffic, but it can reveal the VPN endpoint being contacted to the access network.
+
+For controlled testing, capture DNS traffic from before Connect is tapped through successful tunnel startup, using a profile whose VLESS address is a hostname. Record whether the lookup uses the Android/system resolver, which network carries it, and whether it repeats after reconnect. Where the server operator can provide a stable literal IP, an IP address in the VLESS endpoint together with the original TLS/REALITY `serverName` avoids this DNS bootstrap dependency. Do not remove SNI/REALITY server-name validation when doing so.
+
 These tests validate generated JSON structure only. They do not prove that a live server connection succeeds, that Android accepts the native TUN FD, or that DNS/IPv4/IPv6 traffic is leak-free. Those still require a successful CI build and real-device testing.
