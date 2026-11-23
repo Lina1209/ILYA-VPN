@@ -3,7 +3,7 @@ package com.mirrorstudio.ilyavpn.vpn
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.Service
+import android.net.VpnService
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
@@ -14,7 +14,7 @@ import android.os.IBinder
  * This class deliberately does NOT establish a VPN interface or claim a connection.
  * A verified engine and TUN packet-forwarding implementation must be integrated first.
  */
-class IlyaVpnService : Service() {
+class IlyaVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
