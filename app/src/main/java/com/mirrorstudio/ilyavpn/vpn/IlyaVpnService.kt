@@ -179,8 +179,29 @@ class IlyaVpnService : VpnService() {
                 underlyingInterfaceName = interfaceName
             )
 
-            updateNotification("Туннель Xray запущен; связь с сервером не проверена")
-            sendStatus("Туннель запущен; связь с сервером не проверена")
+            updateNotification("Туннель запущен; проверяем связь…")
+            sendStatus("Туннель запущен; проверяем связь…")
+
+            // This probe is executed by Xray's own Dial path, not Android's
+            // app-default HTTP stack, so it measures reachability through the
+            // configured proxy outbound. A failed probe does not tear down the
+            // tunnel; it reports an unverified/failed internet check instead.
+            try {
+                val latencyMs = activeEngine.measureDelay(CONNECTIVITY_TEST_URL)
+                if (latencyMs >= 0) {
+                    val verified = "Соединение через VPN проверено: ${latencyMs} мс"
+                    updateNotification(verified)
+                    sendStatus(verified)
+                } else {
+                    val notVerified = "Туннель запущен; проверка интернета не пройдена"
+                    updateNotification(notVerified)
+                    sendStatus(notVerified)
+                }
+            } catch (_: Exception) {
+                val notVerified = "Туннель запущен; проверка интернета не пройдена"
+                updateNotification(notVerified)
+                sendStatus(notVerified)
+            }
         } catch (failure: CancellationException) {
             withContext(NonCancellable) {
                 disconnectResources()
@@ -367,5 +388,6 @@ class IlyaVpnService : VpnService() {
         private const val CHANNEL_ID = "ilya_vpn_status"
         private const val NOTIFICATION_ID = 1001
         private const val TUN_MTU = 1500
+        private const val CONNECTIVITY_TEST_URL = "https://cp.cloudflare.com/generate_204"
     }
 }
