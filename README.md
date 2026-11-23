@@ -35,3 +35,13 @@ ILYA VPN — Lina1209 Mirror Studio
 ## License
 
 License and third-party notices will be added after the dependency and engine choices are finalized.
+
+## Подготовка зависимости Xray
+
+Перед локальной Android-сборкой скачайте закреплённую библиотеку и проверьте её контрольную сумму:
+
+```bash
+bash scripts/fetch-xray-aar.sh
+```
+
+Файл `app/libs/libv2ray.aar` намеренно не хранится в Git. CI загружает ту же версию автоматически и проверяет SHA-256 до компиляции.
