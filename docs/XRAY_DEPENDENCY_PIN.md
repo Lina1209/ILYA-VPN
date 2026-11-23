@@ -31,14 +31,14 @@ The tagged source at commit `b5a377087e74eaa34e86718710b04c50f4b767f5` exposes t
 - `CheckVersionX()`
 - callback methods `Startup()`, `Shutdown()`, and `OnEmitStatus(int, String)`
 
-The generated Java API in the published AAR still must be inspected from its `libv2ray-sources.jar` / AAR before Kotlin integration. Do not guess Java package names, nullability, or generated callback signatures.
+The generated Java API in the published AAR was inspected in GitHub Actions using `javap -public`. The verified package is `libv2ray`; `CoreController.startLoop(String, int)` and `stopLoop()` throw Java `Exception`; callback methods return `long`; `Libv2ray.initCoreEnv(String, String)` and `newCoreController(CoreCallbackHandler)` are static methods. See `docs/XRAY_ANDROID_ADAPTER_PLAN.md` and inspection run https://github.com/Lina1209/ILYA-VPN/actions/runs/45201169846. Do not infer additional signatures or nullability that were not present in the inspected public API.
 
 ## Important review notes
 
 - The release commit is reported by GitHub as unsigned. This is not proof of maliciousness, but it means the commit has no verified cryptographic signature. Record that fact in the supply-chain review.
 - The AAR is large and contains native code. Do not commit it blindly or package it until ABI contents, origin, checksum, license notices, and generated API are checked.
 - Prefer a reproducible source build from the pinned commit. If using the published AAR for a controlled evaluation, independently verify the SHA-256 and archive the release metadata.
-- The current Android app has not yet integrated this dependency. No VPN connection, packet forwarding, or build success is claimed.
+- The app Gradle module now declares the pinned local AAR, and `scripts/fetch-xray-aar.sh` downloads it only after checking the pinned SHA-256. The Android CI runs this script before compilation. The Kotlin adapter, TUN routing, and real VPN connection are still not implemented or validated.
 
 ## Decision
 
