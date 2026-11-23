@@ -119,8 +119,10 @@ class IlyaVpnService : VpnService() {
 
     private suspend fun connect(rawLink: String, startId: Int) {
         try {
-            networkFailureStarted.set(false)
             disconnectResources()
+            // Reset only after the previous callback has been unregistered and
+            // its selected network reference has been cleared.
+            networkFailureStarted.set(false)
 
             val profile = VlessLink.parse(rawLink)
             val connectivity = getSystemService(ConnectivityManager::class.java)
@@ -211,13 +213,13 @@ class IlyaVpnService : VpnService() {
                     network != selectedNetwork &&
                     !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
                 ) {
-                    failClosedForNetworkChange()
+                    failClosedForNetworkChange(selectedNetwork)
                 }
             }
 
             override fun onLost(network: Network) {
                 if (network == selectedNetwork) {
-                    failClosedForNetworkChange()
+                    failClosedForNetworkChange(selectedNetwork)
                 }
             }
         }
@@ -225,7 +227,9 @@ class IlyaVpnService : VpnService() {
         networkCallback = callback
     }
 
-    private fun failClosedForNetworkChange() {
+    private fun failClosedForNetworkChange(selectedNetwork: Network) {
+        // Ignore callbacks already queued by a previous registration.
+        if (physicalNetwork != selectedNetwork) return
         if (!networkFailureStarted.compareAndSet(false, true)) return
         serviceScope.launch {
             updateNotification("Физическая сеть изменилась. Безопасное отключение…")
