@@ -76,3 +76,44 @@ References:
 - Upstream implementation: https://github.com/2dust/AndroidLibXrayLite/blob/b5a377087e74eaa34e86718710b04c50f4b767f5/libv2ray_main.go
 
 The generated Java/Kotlin names and callback signatures remain unverified. Do not infer them from Go names or third-party examples.
+
+## Generated Java API inspected from the pinned AAR
+
+The v26.11.9 release AAR was downloaded in GitHub Actions and its SHA-256 matched the release metadata. The generated `classes.jar` was inspected with `javap -public`.
+
+Verified Java package and types:
+
+- Package: `libv2ray`
+- `libv2ray.Libv2ray.initCoreEnv(String, String)`
+- `libv2ray.Libv2ray.newCoreController(CoreCallbackHandler)`
+- `libv2ray.Libv2ray.checkVersionX()`
+- `libv2ray.CoreController.startLoop(String, int) throws Exception`
+- `libv2ray.CoreController.stopLoop() throws Exception`
+- `libv2ray.CoreController.measureDelay(String) throws Exception`
+- `libv2ray.CoreController.queryAllOutboundTrafficStats()`
+- `libv2ray.CoreController.getIsRunning()`
+- `libv2ray.CoreController.registerProcessFinder(ProcessFinder)`
+
+Generated callback interface:
+
+- `long startup()`
+- `long shutdown()`
+- `long onEmitStatus(long status, String message)`
+
+Generated `ProcessFinder` interface:
+
+- `long findProcessByConnection(String network, String srcIP, long srcPort, String destIP, long destPort)`
+
+Important mapping detail: gomobile's Java callback methods return `long`, not Go's source-level `int`; the controller's `startLoop` descriptor parameter is Java `int`. Start/stop surface Java exceptions. Kotlin adapter code must use these exact signatures and handle exceptions.
+
+Verified native ABIs in this AAR:
+
+- `armeabi-v7a`
+- `arm64-v8a`
+- `x86`
+- `x86_64`
+
+Inspection workflow:
+https://github.com/Lina1209/ILYA-VPN/actions/runs/45201169846
+
+The inspection report was uploaded as artifact `xray-aar-api-inspection-v26.11.9`. This validates the release binary's checksum, Java API surface, and packaged ABI names. It does not yet validate device execution, TUN routing, socket-loop prevention, DNS, or traffic forwarding.
