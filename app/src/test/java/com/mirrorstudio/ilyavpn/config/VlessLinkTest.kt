@@ -21,7 +21,7 @@ class VlessLinkTest {
     @Test
     fun parsesRealityAndAllowsEmptyShortId() {
         val parsed = VlessLink.parse(
-            "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?security=reality&type=tcp&sni=cdn.example.com&pbk=publicKey&sid=&fp=chrome"
+            "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?security=reality&type=tcp&sni=cdn.example.com&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sid=&fp=chrome"
         )
         assertEquals("reality", parsed.security)
         assertEquals("cdn.example.com", parsed.serverName)
@@ -52,4 +52,22 @@ class VlessLinkTest {
             )
         }
     }
+    @Test
+    fun rejectsRealityPublicKeyWithWrongLength() {
+        assertThrows(VlessParseException::class.java) {
+            VlessLink.parse(
+                "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?security=reality&sni=example.com&pbk=abc"
+            )
+        }
+    }
+
+    @Test
+    fun parsesWebSocketHostHeader() {
+        val parsed = VlessLink.parse(
+            "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=ws&security=tls&host=cdn.example.com&path=%2Fedge"
+        )
+        assertEquals("cdn.example.com", parsed.host)
+        assertEquals("/edge", parsed.path)
+    }
+
 }
