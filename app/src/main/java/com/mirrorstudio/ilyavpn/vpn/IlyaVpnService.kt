@@ -42,6 +42,9 @@ class IlyaVpnService : VpnService() {
     private var physicalNetwork: Network? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var connectivityManager: ConnectivityManager? = null
+    @Volatile
+    private var currentStatus: String = "Отключено"
+    private val networkFailureStarted = java.util.concurrent.atomic.AtomicBoolean(false)
 
     override fun onCreate() {
         super.onCreate()
@@ -67,6 +70,14 @@ class IlyaVpnService : VpnService() {
                     // before tearing down the shared engine and TUN descriptor.
                     connectJob?.cancelAndJoin()
                     disconnect(startId)
+                }
+            }
+            ACTION_QUERY_STATUS -> {
+                sendStatus(currentStatus)
+                // A status query may instantiate a stopped service. Do not leave
+                // an idle service running, but never stop an active tunnel/startup.
+                if (engine == null && connectJob?.isActive != true) {
+                    stopSelf(startId)
                 }
             }
             else -> stopSelf(startId)
@@ -123,6 +134,10 @@ class IlyaVpnService : VpnService() {
                 ?.takeIf { it.isNotBlank() }
                 ?: error("Не удалось определить физический сетевой интерфейс")
 
+            // Register before creating the VPN interface: after establishment,
+            // Android may report a virtual VPN as the app's default network.
+            monitorPhysicalNetwork(connectivity, network)
+
             val establishedTun = Builder()
                 .setSession("ILYA VPN")
                 .setMtu(TUN_MTU)
@@ -141,10 +156,6 @@ class IlyaVpnService : VpnService() {
             check(setUnderlyingNetworks(arrayOf(network))) {
                 "Android не принял физическую сеть для VPN"
             }
-
-            // Observe the selected physical network before native startup so
-            // a Wi-Fi/mobile loss during start cannot leave a stale-bound tunnel.
-            monitorPhysicalNetwork(connectivity, network)
 
             val activeEngine = XrayCoreEngine(this)
             engine = activeEngine
@@ -173,35 +184,56 @@ class IlyaVpnService : VpnService() {
     }
 
     /**
-     * Fail closed if the physical network carrying Xray disappears.
+     * Fail closed when Android changes the app's default physical network.
      *
-     * The current pinned adapter binds outbound traffic to the interface selected
-     * at startup. We deliberately stop the tunnel on network loss rather than
-     * pretending that a Wi-Fi/mobile handover is seamless or risking stale routing.
+     * This callback is registered before the TUN is established. Android may
+     * subsequently expose a virtual VPN as the app's default network; that
+     * overlay is ignored, while a different non-VPN default network stops the
+     * tunnel. Seamless interface handover is intentionally not attempted.
      */
     private fun monitorPhysicalNetwork(
         connectivity: ConnectivityManager,
         selectedNetwork: Network
     ) {
-        val request = NetworkRequest.Builder()
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .removeTransportType(NetworkCapabilities.TRANSPORT_VPN)
-            .build()
         val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                // onAvailable may describe the VPN overlay itself. Wait for the
+                // ordered capabilities callback before deciding whether it is
+                // a new physical default network.
+            }
+
+            override fun onCapabilitiesChanged(
+                network: Network,
+                capabilities: NetworkCapabilities
+            ) {
+                if (
+                    network != selectedNetwork &&
+                    !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                ) {
+                    failClosedForNetworkChange()
+                }
+            }
+
             override fun onLost(network: Network) {
-                if (network == selectedNetwork && physicalNetwork == selectedNetwork) {
-                    serviceScope.launch {
-                        updateNotification("Физическая сеть потеряна. Безопасное отключение…")
-                        // If startup is still in progress, let its cancellation
-                        // handler release native/TUN resources before final teardown.
-                        connectJob?.cancelAndJoin()
-                        disconnect()
-                    }
+                if (network == selectedNetwork) {
+                    failClosedForNetworkChange()
                 }
             }
         }
-        connectivity.registerNetworkCallback(request, callback)
+        connectivity.registerDefaultNetworkCallback(callback)
         networkCallback = callback
+    }
+
+    private fun failClosedForNetworkChange() {
+        if (!networkFailureStarted.compareAndSet(false, true)) return
+        serviceScope.launch {
+            updateNotification("Физическая сеть изменилась. Безопасное отключение…")
+            sendStatus("Сеть изменилась. VPN безопасно отключается…")
+            // If startup is still in progress, let its cancellation handler
+            // release native/TUN resources before final teardown.
+            connectJob?.cancelAndJoin()
+            disconnect()
+        }
     }
 
     private suspend fun disconnect(startId: Int = 0) {
@@ -212,6 +244,7 @@ class IlyaVpnService : VpnService() {
     }
 
     private fun sendStatus(message: String) {
+        currentStatus = message
         sendBroadcast(
             Intent(ACTION_STATUS)
                 .setPackage(packageName)
@@ -294,6 +327,7 @@ class IlyaVpnService : VpnService() {
     companion object {
         const val ACTION_CONNECT = "com.mirrorstudio.ilyavpn.action.CONNECT"
         const val ACTION_DISCONNECT = "com.mirrorstudio.ilyavpn.action.DISCONNECT"
+        const val ACTION_QUERY_STATUS = "com.mirrorstudio.ilyavpn.action.QUERY_STATUS"
         const val EXTRA_VLESS_LINK = "com.mirrorstudio.ilyavpn.extra.VLESS_LINK"
         const val ACTION_STATUS = "com.mirrorstudio.ilyavpn.action.STATUS"
         const val EXTRA_STATUS = "com.mirrorstudio.ilyavpn.extra.STATUS"
