@@ -90,10 +90,20 @@ object XrayConfigBuilder {
             .put("settings", outboundSettings)
             .put("streamSettings", streamSettings)
 
+        // Explicitly send every packet received from Android's TUN to VLESS.
+        // This avoids relying on Xray's implicit "first outbound" fallback.
+        val routingRule = JSONObject()
+            .put("type", "field")
+            .put("inboundTag", JSONArray().put("android-tun"))
+            .put("outboundTag", "vless-proxy")
+        val routing = JSONObject()
+            .put("rules", JSONArray().put(routingRule))
+
         return JSONObject()
             .put("log", JSONObject().put("loglevel", "warning"))
             .put("inbounds", JSONArray().put(tunInbound))
             .put("outbounds", JSONArray().put(vlessOutbound))
+            .put("routing", routing)
             .toString()
     }
 }
