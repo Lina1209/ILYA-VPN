@@ -135,6 +135,12 @@ class IlyaVpnService : VpnService() {
             check(!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
                 "Сначала отключите другую VPN"
             }
+            check(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                "Выбранная сеть не имеет доступа к интернету"
+            }
+            check(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) {
+                "Выбранная сеть не является физической сетью"
+            }
             val interfaceName = connectivity.getLinkProperties(network)?.interfaceName
                 ?.takeIf { it.isNotBlank() }
                 ?: error("Не удалось определить физический сетевой интерфейс")
@@ -233,6 +239,18 @@ class IlyaVpnService : VpnService() {
             .build()
         connectivity.registerNetworkCallback(request, callback)
         networkCallback = callback
+
+        // Close the small race between selecting the upstream and registering
+        // the callback: if it stopped matching while registration was pending,
+        // do not proceed to establish a tunnel over a stale network.
+        val currentCapabilities = connectivity.getNetworkCapabilities(selectedNetwork)
+        check(
+            currentCapabilities != null &&
+                currentCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                currentCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+        ) {
+            "Физическая сеть изменилась до запуска VPN"
+        }
     }
 
     private fun failClosedForNetworkChange(selectedNetwork: Network, generation: Long) {
