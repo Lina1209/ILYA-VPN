@@ -22,6 +22,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -33,6 +35,7 @@ import kotlinx.coroutines.withContext
  */
 class IlyaVpnService : VpnService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val resourceCleanupMutex = Mutex()
     private var connectJob: Job? = null
     private var engine: XrayCoreEngine? = null
     private var tunDescriptor: ParcelFileDescriptor? = null
@@ -216,7 +219,7 @@ class IlyaVpnService : VpnService() {
         )
     }
 
-    private suspend fun disconnectResources() {
+    private suspend fun disconnectResources() = resourceCleanupMutex.withLock {
         val activeEngine = engine
         engine = null
         try {
@@ -240,7 +243,11 @@ class IlyaVpnService : VpnService() {
             networkCallback = null
             physicalNetwork = null
             connectivityManager = null
-            setUnderlyingNetworks(null)
+            try {
+                setUnderlyingNetworks(null)
+            } catch (_: Exception) {
+                // The platform may already have revoked this VPN.
+            }
         }
     }
 
