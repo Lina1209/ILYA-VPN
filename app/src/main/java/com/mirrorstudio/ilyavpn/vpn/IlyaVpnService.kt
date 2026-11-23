@@ -74,52 +74,30 @@ class IlyaVpnService : VpnService() {
     override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)
 
     override fun onRevoke() {
-        // Revocation can be followed immediately by service destruction. Keep
-        // resource teardown alive even if the regular service scope is cancelled.
-        serviceScope.launch {
-            withContext(NonCancellable) { disconnect() }
+        // Android has revoked VPN permission. Cancel startup, then serialize
+        // teardown so native Xray shutdown completes before the TUN FD closes.
+        val pendingConnect = connectJob
+        pendingConnect?.cancel()
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+            pendingConnect?.join()
+            withContext(NonCancellable) { disconnectResources() }
+            stopSelf()
         }
         super.onRevoke()
     }
 
     override fun onDestroy() {
-        connectJob?.cancel()
+        // Do not detach/close shared resources while startup cancellation is
+        // still running its NonCancellable cleanup. A separate scope survives
+        // serviceScope cancellation and performs ordered teardown.
+        val pendingConnect = connectJob
+        pendingConnect?.cancel()
         serviceScope.cancel()
 
-        // A completed connection outlives its connect coroutine. Detach its
-        // resources here and stop Xray before closing the Android-owned TUN FD.
-        val activeEngine = engine
-        val activeTun = tunDescriptor
-        engine = null
-        tunDescriptor = null
-
-        networkCallback?.let { callback ->
-            try {
-                connectivityManager?.unregisterNetworkCallback(callback)
-            } catch (_: Exception) {
-                // The callback may already have been removed by Android.
-            }
-        }
-        networkCallback = null
-        physicalNetwork = null
-        connectivityManager = null
-        try {
-            setUnderlyingNetworks(null)
-        } catch (_: Exception) {
-            // The VPN may already have been revoked by the platform.
-        }
-
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                activeEngine?.stop()
-            } catch (_: Exception) {
-                // Still close the TUN descriptor when native shutdown fails.
-            } finally {
-                try {
-                    activeTun?.close()
-                } catch (_: Exception) {
-                    // The platform may already have closed the descriptor.
-                }
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+            pendingConnect?.join()
+            withContext(NonCancellable) {
+                disconnectResources()
             }
         }
         super.onDestroy()
