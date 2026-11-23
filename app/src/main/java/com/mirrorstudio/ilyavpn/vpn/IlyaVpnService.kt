@@ -45,6 +45,7 @@ class IlyaVpnService : VpnService() {
     @Volatile
     private var currentStatus: String = "Отключено"
     private val networkFailureStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val connectionGeneration = java.util.concurrent.atomic.AtomicLong(0)
 
     override fun onCreate() {
         super.onCreate()
@@ -120,8 +121,9 @@ class IlyaVpnService : VpnService() {
     private suspend fun connect(rawLink: String, startId: Int) {
         try {
             disconnectResources()
-            // Reset only after the previous callback has been unregistered and
-            // its selected network reference has been cleared.
+            // The cleanup above invalidates callbacks from the previous run.
+            // Each callback captures this generation to reject delayed events.
+            val generation = connectionGeneration.get()
             networkFailureStarted.set(false)
 
             val profile = VlessLink.parse(rawLink)
@@ -143,7 +145,7 @@ class IlyaVpnService : VpnService() {
             connectivityManager = connectivity
             // Register before creating the VPN interface: after establishment,
             // Android may report a virtual VPN as the app's default network.
-            monitorPhysicalNetwork(connectivity, network)
+            monitorPhysicalNetwork(connectivity, network, generation)
 
             val establishedTun = Builder()
                 .setSession("ILYA VPN")
@@ -198,7 +200,8 @@ class IlyaVpnService : VpnService() {
      */
     private fun monitorPhysicalNetwork(
         connectivity: ConnectivityManager,
-        selectedNetwork: Network
+        selectedNetwork: Network,
+        generation: Long
     ) {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
@@ -215,13 +218,13 @@ class IlyaVpnService : VpnService() {
                     network != selectedNetwork &&
                     !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
                 ) {
-                    failClosedForNetworkChange(selectedNetwork)
+                    failClosedForNetworkChange(selectedNetwork, generation)
                 }
             }
 
             override fun onLost(network: Network) {
                 if (network == selectedNetwork) {
-                    failClosedForNetworkChange(selectedNetwork)
+                    failClosedForNetworkChange(selectedNetwork, generation)
                 }
             }
         }
@@ -229,8 +232,9 @@ class IlyaVpnService : VpnService() {
         networkCallback = callback
     }
 
-    private fun failClosedForNetworkChange(selectedNetwork: Network) {
-        // Ignore callbacks already queued by a previous registration.
+    private fun failClosedForNetworkChange(selectedNetwork: Network, generation: Long) {
+        // Ignore callbacks already queued by a previous connection generation.
+        if (connectionGeneration.get() != generation) return
         if (physicalNetwork != selectedNetwork) return
         if (!networkFailureStarted.compareAndSet(false, true)) return
         serviceScope.launch {
@@ -259,7 +263,11 @@ class IlyaVpnService : VpnService() {
         )
     }
 
-    private suspend fun disconnectResources() = resourceCleanupMutex.withLock {
+    private suspend fun disconnectResources() {
+        // Invalidate callback events immediately, even if resource teardown must
+        // wait for another coroutine holding the cleanup mutex.
+        connectionGeneration.incrementAndGet()
+        resourceCleanupMutex.withLock {
         val activeEngine = engine
         engine = null
         try {
@@ -288,6 +296,7 @@ class IlyaVpnService : VpnService() {
             } catch (_: Exception) {
                 // The platform may already have revoked this VPN.
             }
+        }
         }
     }
 
