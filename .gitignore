@@ -11,3 +11,6 @@ captures/
 *.jks
 *.keystore
 secrets.properties
+
+# Downloaded, checksum-verified upstream dependency (not committed)
+app/libs/*.aar
