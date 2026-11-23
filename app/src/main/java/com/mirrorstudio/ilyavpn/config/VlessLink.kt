@@ -156,7 +156,12 @@ data class VlessLink(
         }
 
         private fun decode(value: String): String = try {
-            URLDecoder.decode(value, StandardCharsets.UTF_8.name())
+            // In a URI query, '+' is a literal plus unless encoded as form data.
+            // Protect it before URLDecoder so SNI, paths and labels round-trip.
+            URLDecoder.decode(
+                value.replace("+", "%2B"),
+                StandardCharsets.UTF_8.name()
+            )
         } catch (_: IllegalArgumentException) {
             fail("Некорректное кодирование ссылки")
         }
