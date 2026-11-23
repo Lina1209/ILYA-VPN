@@ -39,7 +39,8 @@ Use a controlled test server and independent DNS/IP leak test endpoints. Capture
 - Seamless Wi-Fi/mobile handover is not implemented. The current service stops the tunnel when its selected physical network is lost.
 - App-level kill-switch behavior is not implemented. Use Android's system lockdown setting for testing.
 - DNS routing, IPv6 handling, and Xray TUN behavior still require real-device packet-level validation.
-- The UI does not yet know the authoritative connection state and must not be interpreted as proof of a working tunnel.
+- The UI now queries the VPN service for its current status when the screen opens. This improves status restoration but is not an independent packet-level proof that traffic is flowing.
+- The service observes Android's default-network callback and fails closed on a detected physical-network change; seamless Wi-Fi/mobile handover is not implemented. Delayed callback events are guarded by a connection-generation token. Runtime behavior still requires device testing.
 - Do not describe ILYA VPN as leak-proof until all device tests above pass.
 
 ## Release gate
