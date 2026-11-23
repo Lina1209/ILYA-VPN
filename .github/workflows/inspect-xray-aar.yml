@@ -1,6 +1,10 @@
 name: Inspect pinned Xray Android AAR
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/inspect-xray-aar.yml'
   workflow_dispatch:
 
 permissions:
