@@ -160,9 +160,10 @@ class IlyaVpnService : VpnService() {
                 ?: error("Android не разрешил создать VPN-интерфейс")
 
             tunDescriptor = establishedTun
-            check(setUnderlyingNetworks(arrayOf(network))) {
-                "Android не принял физическую сеть для VPN"
-            }
+            // Xray binds its outbound sockets to the selected interface name
+            // (autoOutboundsInterface). It does not bind them through Android's
+            // Network.bindSocket API, so VpnService.setUnderlyingNetworks()
+            // would report a binding mode this engine does not actually use.
 
             val activeEngine = XrayCoreEngine(this)
             engine = activeEngine
@@ -293,11 +294,6 @@ class IlyaVpnService : VpnService() {
                 networkCallback = null
                 physicalNetwork = null
                 connectivityManager = null
-                try {
-                    setUnderlyingNetworks(null)
-                } catch (_: Exception) {
-                    // The platform may already have revoked this VPN.
-                }
             }
         }
     }
