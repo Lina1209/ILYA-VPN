@@ -16,7 +16,7 @@ Checked: 2026-11-23
 
 The release publishes `libv2ray.aar` (60,437,926 bytes). GitHub release metadata reports SHA-256:
 
-`cd fef146218233a31a8b52c8b1016557730d3b63fc121d4c84cacea50e669155`
+`cdfef146218233a31a8b52c8b1016557730d3b63fc121d4c84cacea50e669155`
 
 The checksum is recorded as supplied by GitHub release metadata. Verify it independently after downloading before using the binary.
 
