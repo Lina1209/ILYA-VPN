@@ -1,0 +1,51 @@
+# ILYA VPN — Xray adapter implementation plan
+
+Status: design gate; implementation is blocked on inspection of the exact generated Java API in the pinned AAR.
+
+Pinned dependency: AndroidLibXrayLite v26.11.9, commit `b5a377087e74eaa34e86718710b04c50f4b767f5`.
+
+## Why the Kotlin adapter is not written yet
+
+The upstream Go source confirms the exported API, but gomobile generates Java classes and callback interfaces during the bind step. The exact generated package, class names, method signatures, error representation, and callback mapping must be read from the release's `libv2ray-sources.jar` or by reproducibly building the pinned source. The binary assets could not be retrieved in this execution environment, so no Kotlin imports or callback implementations are guessed.
+
+## Adapter responsibilities
+
+The eventual adapter should implement the app's `VpnEngine` contract and own:
+
+- one initialized Xray environment per process;
+- one controller instance per active VPN session;
+- the established Android TUN descriptor for the full engine lifetime;
+- callback-to-state mapping;
+- bounded startup and shutdown handling;
+- safe cleanup after partial startup failure;
+- redacted error reporting (never include share links, UUIDs, keys, or subscription URLs).
+
+The adapter must not claim connected merely because the service was started or a start request was issued. It should report engine startup only after the verified native callback, and the UI should distinguish engine-started from server-reachable.
+
+## Required integration order
+
+1. Inspect generated Java API and native ABI list from the exact pinned AAR.
+2. Verify the AAR SHA-256 independently against the release metadata.
+3. Review included license notices and satisfy LGPL-3.0 distribution obligations.
+4. Add the AAR as a local dependency only after checks pass; record provenance and checksum.
+5. Implement the Kotlin callback adapter using exact generated signatures.
+6. Establish the Android TUN interface and retain its file descriptor while the engine is running.
+7. Implement a tested underlying-network/socket-protection strategy to prevent Xray outbound traffic from looping into the TUN.
+8. Stop the engine before closing the TUN descriptor, including cancellation and service-destruction paths.
+9. Test DNS, IPv4, IPv6 policy, reconnect, network changes, and no-server/unreachable-server behavior on physical devices.
+
+## Acceptance gates
+
+- [ ] Exact generated Java API inspected from pinned artifact or reproducible build output.
+- [ ] AAR checksum independently verified.
+- [ ] Native ABIs inspected and compatible with supported Android devices.
+- [ ] LGPL-3.0 notices and source/offer obligations reviewed for the chosen distribution model.
+- [ ] Kotlin adapter compiles against the exact library.
+- [ ] Unit tests cover callback states, startup failure, repeated stop, and partial initialization.
+- [ ] Device test confirms traffic is forwarded and Xray sockets do not loop into the TUN.
+- [ ] DNS and IPv6 behavior are measured; no unsupported leak-protection claim is made.
+- [ ] UI never displays “connected” on service start alone.
+
+## Current status
+
+The adapter is not implemented. The AAR is not added to the app. No APK build, real VPN session, traffic-forwarding test, or leak test is claimed.
