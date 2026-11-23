@@ -3,18 +3,34 @@ package com.mirrorstudio.ilyavpn.vpn
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.net.VpnService
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.VpnService
 import android.os.Build
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
+import com.mirrorstudio.ilyavpn.config.VlessLink
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
- * Integration shell only.
+ * Android VPN lifecycle owner.
  *
- * This class deliberately does NOT establish a VPN interface or claim a connection.
- * A verified engine and TUN packet-forwarding implementation must be integrated first.
+ * It owns the original ParcelFileDescriptor; the pinned Xray Android TUN
+ * implementation duplicates the descriptor and closes only its duplicate.
+ * No connection is reported until CoreController.startLoop returns successfully.
  */
 class IlyaVpnService : VpnService() {
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var connectJob: Job? = null
+    private var engine: XrayCoreEngine? = null
+    private var tunDescriptor: ParcelFileDescriptor? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -22,13 +38,118 @@ class IlyaVpnService : VpnService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val notification = buildNotification()
-        startForeground(NOTIFICATION_ID, notification)
-        stopSelf(startId)
+        when (intent?.action) {
+            ACTION_CONNECT -> {
+                val rawLink = intent.getStringExtra(EXTRA_VLESS_LINK)
+                startForeground(NOTIFICATION_ID, buildNotification("Подготовка защищённого соединения"))
+                if (rawLink.isNullOrBlank()) {
+                    stopWithFailure(startId)
+                } else if (connectJob?.isActive != true) {
+                    connectJob = serviceScope.launch { connect(rawLink, startId) }
+                }
+            }
+            ACTION_DISCONNECT -> {
+                serviceScope.launch { disconnect(startId) }
+            }
+            else -> stopSelf(startId)
+        }
         return START_NOT_STICKY
     }
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)
+
+    override fun onRevoke() {
+        serviceScope.launch { disconnect() }
+        super.onRevoke()
+    }
+
+    override fun onDestroy() {
+        connectJob?.cancel()
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    private suspend fun connect(rawLink: String, startId: Int) {
+        try {
+            disconnectResources()
+
+            val profile = VlessLink.parse(rawLink)
+            val connectivity = getSystemService(ConnectivityManager::class.java)
+            val network = connectivity.activeNetwork
+                ?: error("Нет доступной физической сети")
+            val capabilities = connectivity.getNetworkCapabilities(network)
+                ?: error("Не удалось определить тип сети")
+            check(!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                "Сначала отключите другую VPN"
+            }
+            val interfaceName = connectivity.getLinkProperties(network)?.interfaceName
+                ?.takeIf { it.isNotBlank() }
+                ?: error("Не удалось определить физический сетевой интерфейс")
+
+            val establishedTun = Builder()
+                .setSession("ILYA VPN")
+                .setMtu(TUN_MTU)
+                .addAddress("10.111.0.1", 30)
+                .addRoute("0.0.0.0", 0)
+                .addDnsServer("1.1.1.1")
+                .addAddress("fd42:1111:2222::1", 126)
+                .addRoute("::", 0)
+                .addDnsServer("2606:4700:4700::1111")
+                .establish()
+                ?: error("Android не разрешил создать VPN-интерфейс")
+
+            tunDescriptor = establishedTun
+            check(setUnderlyingNetworks(arrayOf(network))) {
+                "Android не принял физическую сеть для VPN"
+            }
+
+            val activeEngine = XrayCoreEngine(this)
+            engine = activeEngine
+            activeEngine.start(
+                config = profile,
+                tunFileDescriptor = establishedTun.fd,
+                underlyingInterfaceName = interfaceName
+            )
+
+            updateNotification("Защищённый туннель запущен")
+        } catch (failure: CancellationException) {
+            disconnectResources()
+            throw failure
+        } catch (_: Exception) {
+            disconnectResources()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
+        }
+    }
+
+    private suspend fun disconnect(startId: Int = 0) {
+        disconnectResources()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        if (startId != 0) stopSelf(startId) else stopSelf()
+    }
+
+    private suspend fun disconnectResources() {
+        val activeEngine = engine
+        engine = null
+        try {
+            activeEngine?.stop()
+        } catch (_: Exception) {
+            // Continue closing the Android-owned TUN descriptor on stop errors.
+        } finally {
+            try {
+                tunDescriptor?.close()
+            } catch (_: Exception) {
+                // Descriptor may already have been closed by the platform.
+            }
+            tunDescriptor = null
+            setUnderlyingNetworks(null)
+        }
+    }
+
+    private fun stopWithFailure(startId: Int) {
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf(startId)
+    }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -44,7 +165,7 @@ class IlyaVpnService : VpnService() {
         }
     }
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(message: String): Notification {
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
         } else {
@@ -54,14 +175,24 @@ class IlyaVpnService : VpnService() {
 
         return builder
             .setContentTitle("ILYA VPN")
-            .setContentText("Сетевой движок ещё не подключён")
+            .setContentText(message)
             .setSmallIcon(android.R.drawable.stat_sys_warning)
-            .setOngoing(false)
+            .setOngoing(true)
             .build()
     }
 
+    private fun updateNotification(message: String) {
+        getSystemService(NotificationManager::class.java)
+            .notify(NOTIFICATION_ID, buildNotification(message))
+    }
+
     companion object {
+        const val ACTION_CONNECT = "com.mirrorstudio.ilyavpn.action.CONNECT"
+        const val ACTION_DISCONNECT = "com.mirrorstudio.ilyavpn.action.DISCONNECT"
+        const val EXTRA_VLESS_LINK = "com.mirrorstudio.ilyavpn.extra.VLESS_LINK"
+
         private const val CHANNEL_ID = "ilya_vpn_status"
         private const val NOTIFICATION_ID = 1001
+        private const val TUN_MTU = 1500
     }
 }
