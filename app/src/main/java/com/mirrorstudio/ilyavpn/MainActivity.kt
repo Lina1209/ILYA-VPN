@@ -82,6 +82,13 @@ private fun IlyaVpnHome() {
             IntentFilter(IlyaVpnService.ACTION_STATUS),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
+        // Ask the service for its authoritative state after the receiver is
+        // ready. A restarted/absent service reports "Отключено".
+        context.startService(
+            Intent(context, IlyaVpnService::class.java).apply {
+                action = IlyaVpnService.ACTION_QUERY_STATUS
+            }
+        )
         onDispose { context.unregisterReceiver(receiver) }
     }
 
