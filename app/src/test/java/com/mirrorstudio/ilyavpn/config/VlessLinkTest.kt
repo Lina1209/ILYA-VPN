@@ -62,6 +62,16 @@ class VlessLinkTest {
     }
 
     @Test
+    fun preservesLiteralPlusInUriQueryValues() {
+        val parsed = VlessLink.parse(
+            "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443" +
+                "?type=ws&security=tls&host=cdn+edge.example.com&path=%2Fedge%2Bsecure"
+        )
+        assertEquals("cdn+edge.example.com", parsed.host)
+        assertEquals("/edge+secure", parsed.path)
+    }
+
+    @Test
     fun parsesWebSocketHostHeader() {
         val parsed = VlessLink.parse(
             "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=ws&security=tls&host=cdn.example.com&path=%2Fedge"
