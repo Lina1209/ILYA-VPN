@@ -17,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -49,12 +50,14 @@ class IlyaVpnService : VpnService() {
                 startForeground(NOTIFICATION_ID, buildNotification("Подготовка защищённого соединения"))
                 sendStatus("Подключение…")
                 if (rawLink.isNullOrBlank()) {
+                    sendStatus("Не указана ссылка VLESS.")
                     stopWithFailure(startId)
                 } else if (connectJob?.isActive != true) {
                     connectJob = serviceScope.launch { connect(rawLink, startId) }
                 }
             }
             ACTION_DISCONNECT -> {
+                connectJob?.cancel()
                 serviceScope.launch { disconnect(startId) }
             }
             else -> stopSelf(startId)
@@ -123,11 +126,15 @@ class IlyaVpnService : VpnService() {
             updateNotification("Защищённый туннель запущен")
             sendStatus("Подключено")
         } catch (failure: CancellationException) {
-            disconnectResources()
+            kotlinx.coroutines.withContext(NonCancellable) {
+                disconnectResources()
+            }
             sendStatus("Подключение отменено")
             throw failure
         } catch (_: Exception) {
-            disconnectResources()
+            kotlinx.coroutines.withContext(NonCancellable) {
+                disconnectResources()
+            }
             sendStatus("Не удалось подключиться. Проверьте профиль и сеть.")
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
