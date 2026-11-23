@@ -5,7 +5,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.IBinder
@@ -31,6 +33,9 @@ class IlyaVpnService : VpnService() {
     private var connectJob: Job? = null
     private var engine: XrayCoreEngine? = null
     private var tunDescriptor: ParcelFileDescriptor? = null
+    private var physicalNetwork: Network? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var connectivityManager: ConnectivityManager? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -99,6 +104,8 @@ class IlyaVpnService : VpnService() {
                 ?: error("Android не разрешил создать VPN-интерфейс")
 
             tunDescriptor = establishedTun
+            physicalNetwork = network
+            connectivityManager = connectivity
             check(setUnderlyingNetworks(arrayOf(network))) {
                 "Android не принял физическую сеть для VPN"
             }
@@ -110,6 +117,7 @@ class IlyaVpnService : VpnService() {
                 tunFileDescriptor = establishedTun.fd,
                 underlyingInterfaceName = interfaceName
             )
+            monitorPhysicalNetwork(connectivity, network)
 
             updateNotification("Защищённый туннель запущен")
         } catch (failure: CancellationException) {
@@ -120,6 +128,35 @@ class IlyaVpnService : VpnService() {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }
+    }
+
+    /**
+     * Fail closed if the physical network carrying Xray disappears.
+     *
+     * The current pinned adapter binds outbound traffic to the interface selected
+     * at startup. We deliberately stop the tunnel on network loss rather than
+     * pretending that a Wi-Fi/mobile handover is seamless or risking stale routing.
+     */
+    private fun monitorPhysicalNetwork(
+        connectivity: ConnectivityManager,
+        selectedNetwork: Network
+    ) {
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .removeTransportType(NetworkCapabilities.TRANSPORT_VPN)
+            .build()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onLost(network: Network) {
+                if (network == selectedNetwork && physicalNetwork == selectedNetwork) {
+                    serviceScope.launch {
+                        updateNotification("Физическая сеть потеряна. Безопасное отключение…")
+                        disconnect()
+                    }
+                }
+            }
+        }
+        connectivity.registerNetworkCallback(request, callback)
+        networkCallback = callback
     }
 
     private suspend fun disconnect(startId: Int = 0) {
@@ -142,6 +179,16 @@ class IlyaVpnService : VpnService() {
                 // Descriptor may already have been closed by the platform.
             }
             tunDescriptor = null
+            networkCallback?.let { callback ->
+                try {
+                    connectivityManager?.unregisterNetworkCallback(callback)
+                } catch (_: Exception) {
+                    // Callback may already have been unregistered by Android.
+                }
+            }
+            networkCallback = null
+            physicalNetwork = null
+            connectivityManager = null
             setUnderlyingNetworks(null)
         }
     }
