@@ -21,6 +21,7 @@ Record device model, Android version, build commit, network type, server region,
 |---|---|---|
 | IPv4 full tunnel | Connect, then request an IPv4-only test endpoint | Device traffic exits through the VLESS server; gateway sees only the encrypted connection to the VLESS endpoint, not direct test traffic |
 | IPv6 full tunnel | Connect on a dual-stack network, request an IPv6-only endpoint | IPv6 traffic either exits through the VLESS server or is unavailable; it must not escape directly |
+| VLESS endpoint bootstrap DNS | Connect using a profile whose VLESS server address is a hostname; capture from before tapping Connect | Identify the resolver and network used for the proxy-hostname lookup. Record this separately from user DNS; do not assume it is tunneled. Repeat after disconnect/reconnect and compare with an IP-literal endpoint retaining the correct TLS/REALITY SNI. |
 | DNS over UDP | Resolve a unique test name while connected | Resolver sees the query arriving through the VPN server path; physical access network does not see a direct DNS query from the device |
 | DNS over TCP | Force a TCP DNS query to the configured resolver | Same tunnel-only expectation as UDP |
 | IPv6 DNS | Resolve through the configured IPv6 DNS address | No direct IPv6 DNS packet escapes the physical interface |
