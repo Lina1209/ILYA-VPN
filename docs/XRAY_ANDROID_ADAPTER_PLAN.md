@@ -117,3 +117,16 @@ Inspection workflow:
 https://github.com/Lina1209/ILYA-VPN/actions/runs/45201169846
 
 The inspection report was uploaded as artifact `xray-aar-api-inspection-v26.11.9`. This validates the release binary's checksum, Java API surface, and packaged ABI names. It does not yet validate device execution, TUN routing, socket-loop prevention, DNS, or traffic forwarding.
+
+### Android initialization detail verified from generated binding and pinned Go source
+
+The AAR also contains the gomobile runtime class `go.Seq`, whose public API includes `setContext(android.content.Context)`. The Android adapter must set the application context before invoking APIs that may access Android assets.
+
+The pinned Go implementation confirms:
+
+- `InitCoreEnv(envPath, key)` sets Xray asset and certificate paths only when `envPath` is non-empty.
+- The second argument sets `xray.xudp.basekey` only when non-empty. Do not invent or hardcode a key.
+- The custom file reader falls back to Android assets when a requested filesystem path does not exist.
+- `StartLoop(configJson, tunFd)` stores the descriptor in process environment variable `xray.tun.fd`; descriptor `0` explicitly disables TUN use.
+
+Before writing the adapter, choose and document the asset directory strategy and verify whether this app needs to package any Xray assets/certificates. Initialize the gomobile context and core environment once per process, not once per reconnect.
