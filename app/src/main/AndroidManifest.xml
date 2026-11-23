@@ -22,7 +22,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Service shell only. No VPN tunnel is established in this scaffold. -->
+        <!-- Owns the Android VPN interface and runs the Xray tunnel in the foreground. -->
         <service
             android:name=".vpn.IlyaVpnService"
             android:exported="false"
