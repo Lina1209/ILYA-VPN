@@ -1,6 +1,8 @@
 package com.mirrorstudio.ilyavpn
 
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.VpnService
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -23,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,7 +64,25 @@ private fun IlyaVpnHome() {
             putExtra(IlyaVpnService.EXTRA_VLESS_LINK, pendingLink)
         }
         ContextCompat.startForegroundService(context, serviceIntent)
-        status = "Запрос отправлен. Результат запуска появится в уведомлении ILYA VPN."
+        status = "Подключение…"
+    }
+
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: android.content.Context?, intent: Intent?) {
+                if (intent?.action == IlyaVpnService.ACTION_STATUS) {
+                    status = intent.getStringExtra(IlyaVpnService.EXTRA_STATUS)
+                        ?: "Состояние изменилось"
+                }
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(IlyaVpnService.ACTION_STATUS),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        onDispose { context.unregisterReceiver(receiver) }
     }
 
     val vpnPermissionLauncher = rememberLauncherForActivityResult(
@@ -145,7 +166,7 @@ private fun IlyaVpnHome() {
                         action = IlyaVpnService.ACTION_DISCONNECT
                     }
                     context.startService(stopIntent)
-                    status = "Отправлена команда отключения."
+                    status = "Отключение…"
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
