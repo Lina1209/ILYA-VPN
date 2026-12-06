@@ -29,12 +29,10 @@ class XrayCoreEngine(context: Context) : VpnEngine {
 
     private val callback = object : CoreCallbackHandler {
         override fun startup(): Long = 0L
-
         override fun shutdown(): Long = 0L
 
         override fun onEmitStatus(status: Long, message: String): Long {
-            // Do not forward native messages to user-visible logs: they may contain
-            // server details. The service observes successful start/stop by return.
+            // Native messages may contain server details; never forward them to logs.
             return 0L
         }
     }
@@ -49,14 +47,14 @@ class XrayCoreEngine(context: Context) : VpnEngine {
 
         withContext(Dispatchers.IO) {
             initializeCoreEnvironment()
+            // Build separately so local validation errors are not mislabeled as native
+            // Xray config-load failures.
             val configJson = XrayConfigBuilder.build(config, underlyingInterfaceName)
             val nextController = Libv2ray.newCoreController(callback)
 
             try {
                 nextController.startLoop(configJson, tunFileDescriptor)
-                check(nextController.isRunning) {
-                    "Xray не подтвердил запуск"
-                }
+                check(nextController.isRunning) { "Xray не подтвердил запуск" }
                 controller = nextController
             } catch (failure: Throwable) {
                 try {
@@ -65,7 +63,7 @@ class XrayCoreEngine(context: Context) : VpnEngine {
                     // Preserve the original startup error.
                 }
                 if (failure is CancellationException) throw failure
-                throw XrayStartupFailure(classifyStartupFailure(failure), failure)
+                throw XrayStartupFailure(XrayFailureClassifier.classify(failure), failure)
             }
         }
     }
@@ -73,9 +71,7 @@ class XrayCoreEngine(context: Context) : VpnEngine {
     override suspend fun measureDelay(url: String): Long = lifecycleMutex.withLock {
         require(url.startsWith("https://")) { "Проверочный адрес должен использовать HTTPS" }
         val active = controller ?: error("Xray ещё не запущен")
-        withContext(Dispatchers.IO) {
-            active.measureDelay(url)
-        }
+        withContext(Dispatchers.IO) { active.measureDelay(url) }
     }
 
     override suspend fun stop() = lifecycleMutex.withLock {
@@ -93,8 +89,6 @@ class XrayCoreEngine(context: Context) : VpnEngine {
         synchronized(INIT_LOCK) {
             if (initialized) return
             Seq.setContext(appContext)
-            // Empty paths use the Android asset fallback bundled in the verified AAR.
-            // No XUDP key is generated or hardcoded.
             Libv2ray.initCoreEnv("", "")
             initialized = true
         }
@@ -102,39 +96,51 @@ class XrayCoreEngine(context: Context) : VpnEngine {
 
     private companion object {
         val INIT_LOCK = Any()
-
-        @Volatile
-        var initialized: Boolean = false
+        @Volatile var initialized: Boolean = false
     }
 }
 
-
 /**
- * Contains only a fixed, non-sensitive diagnostic label. The native exception
- * is retained as a cause for internal debugging but is never shown or logged.
+ * Only a fixed, non-sensitive label is exposed to the UI. The original native
+ * exception remains as a cause but is never logged or displayed.
  */
 internal class XrayStartupFailure(
     val safeReason: String,
     cause: Throwable
 ) : Exception(safeReason, cause)
 
-private fun classifyStartupFailure(failure: Throwable): String {
-    val nativeMessages = generateSequence(failure) { it.cause }
-        .mapNotNull { it.message }
-        .joinToString(" ")
-        .lowercase()
+internal object XrayFailureClassifier {
+    fun classify(failure: Throwable): String {
+        val messages = generateSequence(failure) { it.cause }
+            .mapNotNull { it.message }
+            .joinToString(" ")
+            .lowercase()
 
-    return when {
-        "config error:" in nativeMessages ||
-            "configuration error:" in nativeMessages ||
-            "config load error:" in nativeMessages ->
-            "ошибка чтения конфигурации"
-        "core init failed:" in nativeMessages ||
-            "core initialization failed:" in nativeMessages ||
-            "instance creation failed:" in nativeMessages ->
-            "ошибка инициализации ядра"
-        "startup failed:" in nativeMessages ->
-            "ошибка запуска ядра"
-        else -> "неуточнённая ошибка ядра"
+        return when {
+            "config error:" in messages ||
+                "configuration error:" in messages ||
+                "config load error:" in messages ||
+                "failed to load config" in messages ||
+                "failed to parse config" in messages ->
+                "Xray отклонил структуру конфигурации"
+
+            ("reality" in messages || "vision" in messages) &&
+                listOf("public key", "short id", "shortid", "fingerprint", "flow").any { it in messages } ->
+                "ошибка параметров REALITY"
+
+            ("tun" in messages || "file descriptor" in messages || "fd " in messages) &&
+                listOf("inbound", "descriptor", "file", "tun").any { it in messages } ->
+                "ошибка TUN-интерфейса"
+
+            "core init failed:" in messages ||
+                "core initialization failed:" in messages ||
+                "instance creation failed:" in messages ->
+                "ошибка инициализации ядра"
+
+            "startup failed:" in messages ->
+                "ошибка запуска ядра"
+
+            else -> "неуточнённая ошибка ядра"
+        }
     }
 }
