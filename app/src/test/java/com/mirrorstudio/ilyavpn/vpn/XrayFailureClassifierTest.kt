@@ -52,6 +52,10 @@ class XrayFailureClassifierTest {
         )
     }
 
+    /**
+     * Regression: an outbound socket binding EPERM may be wrapped in a TUN
+     * context, but it must be reported as a physical-interface binding failure.
+     */
     @Test
     fun prioritizesWifiBindingPermissionFailureOverTunContext() {
         val failure = IllegalStateException(
@@ -63,6 +67,7 @@ class XrayFailureClassifierTest {
         )
     }
 
+    /** Only an explicit TUN file-descriptor permission error gets this label. */
     @Test
     fun identifiesExplicitTunDescriptorPermissionFailure() {
         val failure = IllegalStateException("TUN file descriptor: operation not permitted")
