@@ -133,12 +133,22 @@ internal object XrayFailureClassifier {
                 "failed to build outbound handler for protocol vless" in messages ->
                 "ошибка параметров VLESS"
 
+            "inappropriate ioctl for device" in messages ||
+                "inappropriate ioctl" in messages ||
+                "not a typewriter" in messages ->
+                "Android не смог выполнить проверку TUN-интерфейса через ioctl"
+
             "tungetiff" in messages || "get tun interface name" in messages ->
                 "Android не смог прочитать имя TUN-интерфейса"
 
-            ("tun" in messages || "file descriptor" in messages || "fd " in messages) &&
-                ("bad file descriptor" in messages || "badf" in messages) ->
-                "Android отклонил дескриптор TUN"
+            ("tun" in messages || "file descriptor" in messages || "fd " in messages ||
+                "xray.tun.fd" in messages) &&
+                ("bad file descriptor" in messages || "badf" in messages ||
+                    "invalid file descriptor" in messages || "invalid xray.tun.fd" in messages) ->
+                "Android получил недействительный TUN-дескриптор"
+
+            "invalid argument" in messages && ("tun" in messages || "file descriptor" in messages) ->
+                "Android отклонил операцию с TUN-дескриптором (invalid argument)"
 
             ("autooutboundsinterface" in messages || "outbound interface" in messages || "bindtodevice" in messages) &&
                 ("no such device" in messages || "network is down" in messages ||
