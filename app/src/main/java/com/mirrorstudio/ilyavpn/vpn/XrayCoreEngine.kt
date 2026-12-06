@@ -101,8 +101,8 @@ class XrayCoreEngine(context: Context) : VpnEngine {
 }
 
 /**
- * Only a fixed, non-sensitive label is exposed to the UI. The original native
- * exception remains as a cause but is never logged or displayed.
+ * Only fixed, non-sensitive diagnostic labels are exposed to the UI.
+ * The native exception remains as a cause but is never logged or displayed.
  */
 internal class XrayStartupFailure(
     val safeReason: String,
@@ -117,15 +117,46 @@ internal object XrayFailureClassifier {
             .lowercase()
 
         return when {
+            "unknown transport protocol" in messages ||
+                "config: unknown transport" in messages ->
+                "неподдерживаемый тип транспорта"
+
+            "failed to build reality config" in messages ||
+                "reality: empty" in messages ||
+                "reality only supports" in messages ||
+                ("reality" in messages && listOf("public key", "password", "short id", "shortid", "fingerprint").any { it in messages }) ->
+                "ошибка параметров REALITY"
+
+            "vless settings" in messages ||
+                "vless vnext" in messages ||
+                "vless users" in messages ||
+                "failed to build outbound handler for protocol vless" in messages ->
+                "ошибка параметров VLESS"
+
+            "failed to build inbound config" in messages ||
+                "failed to build inbound handler for protocol tun" in messages ||
+                ("tun" in messages && listOf("invalid", "unsupported", "not set").any { it in messages }) ->
+                "ошибка конфигурации TUN"
+
+            "failed to build routing configuration" in messages ||
+                "invalid field rule" in messages ||
+                "neither outboundtag nor balancertag" in messages ->
+                "ошибка маршрутизации"
+
+            "failed to build stream settings" in messages ||
+                "unknown security" in messages ||
+                "failed to build tls config" in messages ->
+                "ошибка транспортных настроек"
+
             "config error:" in messages ||
                 "configuration error:" in messages ||
                 "config load error:" in messages ||
                 "failed to load config" in messages ||
                 "failed to parse config" in messages ->
-                "Xray отклонил структуру конфигурации"
+                "Xray отклонил конфигурацию; причина не классифицирована"
 
-            ("reality" in messages || "vision" in messages) &&
-                listOf("public key", "short id", "shortid", "fingerprint", "flow").any { it in messages } ->
+            (("reality" in messages || "vision" in messages) &&
+                listOf("public key", "short id", "shortid", "fingerprint", "flow").any { it in messages }) ->
                 "ошибка параметров REALITY"
 
             ("tun" in messages || "file descriptor" in messages || "fd " in messages) &&
