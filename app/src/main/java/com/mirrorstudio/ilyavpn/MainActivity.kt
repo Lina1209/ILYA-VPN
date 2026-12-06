@@ -149,14 +149,6 @@ private fun IlyaVpnHome() {
                 singleLine = false
             )
             Spacer(modifier = Modifier.height(16.dp))
-            if (vlessLink.isNotBlank()) {
-                Text(
-                    text = "Профиль сохранён на этом устройстве",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-            }
             Button(
                 onClick = {
                     try {
