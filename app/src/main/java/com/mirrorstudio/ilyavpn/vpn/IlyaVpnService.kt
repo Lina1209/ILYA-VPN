@@ -234,12 +234,14 @@ class IlyaVpnService : VpnService() {
             sendStatus("Подключение отменено")
             throw failure
         } catch (failure: Exception) {
-            // Never log the VLESS URI, generated Xray JSON, UUID, public key or raw exception message.
-            Log.e(TAG, "VPN startup failed at stage=$diagnosticStage; exception=${failure.javaClass.simpleName}")
-            kotlinx.coroutines.withContext(NonCancellable) {
+            // Only fixed diagnostic labels are exposed; native messages may contain server data.
+            val safeFailure = (failure as? XrayStartupFailure)?.safeReason
+                ?: failure.javaClass.simpleName
+            Log.e(TAG, "VPN startup failed at stage=$diagnosticStage; reason=$safeFailure")
+            withContext(NonCancellable) {
                 disconnectResources()
             }
-            sendStatus("Не удалось запустить туннель. Этап: $diagnosticStage (${failure.javaClass.simpleName}).")
+            sendStatus("Не удалось запустить туннель. Этап: $diagnosticStage ($safeFailure).")
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }
