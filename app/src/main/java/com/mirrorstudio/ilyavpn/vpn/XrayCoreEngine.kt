@@ -161,9 +161,11 @@ internal object XrayFailureClassifier {
                 "Android запретил доступ к TUN-дескриптору"
 
             "failed to build inbound config" in messages ||
-                "failed to build inbound handler for protocol tun" in messages ||
-                ("tun" in messages && listOf("invalid", "unsupported", "not set").any { it in messages }) ->
-                "ошибка конфигурации TUN"
+                "failed to build inbound handler for protocol tun" in messages ->
+                "Xray не смог создать TUN-вход; причина не классифицирована"
+
+            ("tun" in messages && listOf("invalid", "unsupported", "not set").any { it in messages }) ->
+                "ошибка параметров TUN"
 
             "failed to build routing configuration" in messages ||
                 "invalid field rule" in messages ||
