@@ -26,6 +26,33 @@ class XrayFailureClassifierTest {
     }
 
     @Test
+    fun identifiesAndroidTunInterfaceLookupFailure() {
+        val failure = IllegalStateException("tun: TUNGETIFF failed: invalid argument")
+        assertEquals(
+            "Android не смог прочитать имя TUN-интерфейса",
+            XrayFailureClassifier.classify(failure)
+        )
+    }
+
+    @Test
+    fun identifiesRejectedTunDescriptor() {
+        val failure = IllegalStateException("tun inbound: bad file descriptor")
+        assertEquals(
+            "Android отклонил дескриптор TUN",
+            XrayFailureClassifier.classify(failure)
+        )
+    }
+
+    @Test
+    fun identifiesWifiInterfaceBindingFailure() {
+        val failure = IllegalStateException("autoOutboundsInterface: no such device")
+        assertEquals(
+            "не удалось привязать Xray к Wi-Fi-интерфейсу",
+            XrayFailureClassifier.classify(failure)
+        )
+    }
+
+    @Test
     fun keepsUnknownNativeFailureGeneric() {
         val failure = IllegalStateException("private server detail")
         assertEquals("неуточнённая ошибка ядра", XrayFailureClassifier.classify(failure))

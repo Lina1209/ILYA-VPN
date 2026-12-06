@@ -133,6 +133,21 @@ internal object XrayFailureClassifier {
                 "failed to build outbound handler for protocol vless" in messages ->
                 "ошибка параметров VLESS"
 
+            "tungetiff" in messages || "get tun interface name" in messages ->
+                "Android не смог прочитать имя TUN-интерфейса"
+
+            ("tun" in messages || "file descriptor" in messages || "fd " in messages) &&
+                ("bad file descriptor" in messages || "badf" in messages) ->
+                "Android отклонил дескриптор TUN"
+
+            ("tun" in messages || "file descriptor" in messages) &&
+                ("operation not permitted" in messages || "permission denied" in messages) ->
+                "Android запретил доступ к TUN-дескриптору"
+
+            ("autooutboundsinterface" in messages || "outbound interface" in messages || "bindtodevice" in messages) &&
+                ("no such device" in messages || "network is down" in messages || "cannot assign requested address" in messages) ->
+                "не удалось привязать Xray к Wi-Fi-интерфейсу"
+
             "failed to build inbound config" in messages ||
                 "failed to build inbound handler for protocol tun" in messages ||
                 ("tun" in messages && listOf("invalid", "unsupported", "not set").any { it in messages }) ->
@@ -155,11 +170,11 @@ internal object XrayFailureClassifier {
                 "failed to parse config" in messages ->
                 "Xray отклонил конфигурацию; причина не классифицирована"
 
-            (("reality" in messages || "vision" in messages) &&
+            (( "reality" in messages || "vision" in messages) &&
                 listOf("public key", "short id", "shortid", "fingerprint", "flow").any { it in messages }) ->
                 "ошибка параметров REALITY"
 
-            ("tun" in messages || "file descriptor" in messages || "fd " in messages) &&
+            ( "tun" in messages || "file descriptor" in messages || "fd " in messages) &&
                 listOf("inbound", "descriptor", "file", "tun").any { it in messages } ->
                 "ошибка TUN-интерфейса"
 
