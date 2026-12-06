@@ -9,7 +9,9 @@
 
     <application
         android:allowBackup="false"
-        android:label="ILYA VPN"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="ILYA-VPN"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
@@ -31,7 +33,7 @@
             <intent-filter>
                 <action android:name="android.net.VpnService" />
             </intent-filter>
-            <!-- Exposes Android's built-in Always-on VPN option for user-controlled recovery. -->
+            <!-- Exposes Android's built-in Always-on VPN capability for user-controlled recovery. -->
             <meta-data
                 android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
                 android:value="true" />
