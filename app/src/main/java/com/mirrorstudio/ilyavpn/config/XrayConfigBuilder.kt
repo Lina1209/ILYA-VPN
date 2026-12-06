@@ -23,29 +23,25 @@ object XrayConfigBuilder {
             "Для безопасного подключения VLESS требуется TLS или Reality"
         }
 
-        // Xray VLESS outbound expects settings.vnext[] -> users[].
-        // The UUID, encryption and optional Vision flow belong to the user entry,
-        // not directly to the outbound settings object.
-        val user = JSONObject()
-            .put("id", profile.id)
-            .put("encryption", "none")
-        profile.flow?.let { user.put("flow", it) }
-
-        val server = JSONObject()
+        // The pinned Xray-core accepts the simplified VLESS outbound form.
+        // It converts these fields internally to its vnext/user representation.
+        val outboundSettings = JSONObject()
             .put("address", profile.address)
             .put("port", profile.port)
-            .put("users", JSONArray().put(user))
+            .put("id", profile.id)
+            .put("encryption", "none")
+        profile.flow?.let { outboundSettings.put("flow", it) }
 
-        val outboundSettings = JSONObject()
-            .put("vnext", JSONArray().put(server))
+        val streamNetwork = when (profile.transport) {
+            "tcp" -> "tcp"
+            // Xray's JSON parser calls this transport "websocket", not "ws".
+            "ws" -> "websocket"
+            "grpc" -> "grpc"
+            else -> throw IllegalArgumentException("Неподдерживаемый транспорт")
+        }
 
         val streamSettings = JSONObject()
-            .put("network", when (profile.transport) {
-                "tcp" -> "tcp"
-                "ws" -> "ws"
-                "grpc" -> "grpc"
-                else -> throw IllegalArgumentException("Неподдерживаемый транспорт")
-            })
+            .put("network", streamNetwork)
             .put("security", profile.security)
 
         when (profile.security) {
@@ -100,7 +96,6 @@ object XrayConfigBuilder {
             .put("streamSettings", streamSettings)
 
         // Explicitly send every packet received from Android's TUN to VLESS.
-        // This avoids relying on Xray's implicit "first outbound" fallback.
         val routingRule = JSONObject()
             .put("type", "field")
             .put("inboundTag", JSONArray().put("android-tun"))
