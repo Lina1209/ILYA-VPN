@@ -7,6 +7,7 @@ import libv2ray.CoreController
 import libv2ray.Libv2ray
 import com.mirrorstudio.ilyavpn.config.VlessLink
 import com.mirrorstudio.ilyavpn.config.XrayConfigBuilder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -63,7 +64,8 @@ class XrayCoreEngine(context: Context) : VpnEngine {
                 } catch (_: Exception) {
                     // Preserve the original startup error.
                 }
-                throw failure
+                if (failure is CancellationException) throw failure
+                throw XrayStartupFailure(classifyStartupFailure(failure), failure)
             }
         }
     }
@@ -103,5 +105,36 @@ class XrayCoreEngine(context: Context) : VpnEngine {
 
         @Volatile
         var initialized: Boolean = false
+    }
+}
+
+
+/**
+ * Contains only a fixed, non-sensitive diagnostic label. The native exception
+ * is retained as a cause for internal debugging but is never shown or logged.
+ */
+internal class XrayStartupFailure(
+    val safeReason: String,
+    cause: Throwable
+) : Exception(safeReason, cause)
+
+private fun classifyStartupFailure(failure: Throwable): String {
+    val nativeMessages = generateSequence(failure) { it.cause }
+        .mapNotNull { it.message }
+        .joinToString(" ")
+        .lowercase()
+
+    return when {
+        "config error:" in nativeMessages ||
+            "configuration error:" in nativeMessages ||
+            "config load error:" in nativeMessages ->
+            "ошибка чтения конфигурации"
+        "core init failed:" in nativeMessages ||
+            "core initialization failed:" in nativeMessages ||
+            "instance creation failed:" in nativeMessages ->
+            "ошибка инициализации ядра"
+        "startup failed:" in nativeMessages ->
+            "ошибка запуска ядра"
+        else -> "неуточнённая ошибка ядра"
     }
 }
