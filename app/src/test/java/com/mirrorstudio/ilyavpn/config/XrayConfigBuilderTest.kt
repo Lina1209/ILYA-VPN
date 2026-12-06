@@ -10,7 +10,7 @@ class XrayConfigBuilderTest {
     private val uuid = "123e4567-e89b-12d3-a456-426614174000"
 
     @Test
-    fun buildsSimplifiedVlessOutboundAndBindsPhysicalInterface() {
+    fun buildsCanonicalVlessOutboundAndBindsPhysicalInterface() {
         val profile = VlessLink.parse(
             "vless://$uuid@vpn.example.com:443?type=tcp&security=tls&sni=cdn.example.com"
         )
@@ -18,15 +18,19 @@ class XrayConfigBuilderTest {
         val config = JSONObject(XrayConfigBuilder.build(profile, "wlan0"))
         val outbound = config.getJSONArray("outbounds").getJSONObject(0)
         val settings = outbound.getJSONObject("settings")
+        val server = settings.getJSONArray("vnext").getJSONObject(0)
+        val user = server.getJSONArray("users").getJSONObject(0)
         val tun = config.getJSONArray("inbounds").getJSONObject(0)
             .getJSONObject("settings")
 
         assertEquals("vless", outbound.getString("protocol"))
-        assertEquals("vpn.example.com", settings.getString("address"))
-        assertEquals(443, settings.getInt("port"))
-        assertEquals(uuid, settings.getString("id"))
-        assertEquals("none", settings.getString("encryption"))
-        assertFalse(settings.has("vnext"))
+        assertEquals("vpn.example.com", server.getString("address"))
+        assertEquals(443, server.getInt("port"))
+        assertEquals(uuid, user.getString("id"))
+        assertEquals("none", user.getString("encryption"))
+        assertFalse(settings.has("address"))
+        assertFalse(settings.has("id"))
+        assertFalse(settings.has("port"))
         assertEquals("wlan0", tun.getString("autoOutboundsInterface"))
         assertEquals(1500, tun.getInt("mtu"))
 
@@ -34,6 +38,25 @@ class XrayConfigBuilderTest {
         assertEquals("field", route.getString("type"))
         assertEquals("android-tun", route.getJSONArray("inboundTag").getString(0))
         assertEquals("vless-proxy", route.getString("outboundTag"))
+    }
+
+    @Test
+    fun placesVisionFlowInsideVlessUser() {
+        val profile = VlessLink.parse(
+            "vless://$uuid@vpn.example.com:443?type=tcp&security=reality" +
+                "&sni=cdn.example.com" +
+                "&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+                "&sid=abcd&fp=chrome&flow=xtls-rprx-vision"
+        )
+
+        val config = JSONObject(XrayConfigBuilder.build(profile, "wlan0"))
+        val settings = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("settings")
+        val user = settings.getJSONArray("vnext").getJSONObject(0)
+            .getJSONArray("users").getJSONObject(0)
+
+        assertEquals("xtls-rprx-vision", user.getString("flow"))
+        assertFalse(settings.has("flow"))
     }
 
     @Test
