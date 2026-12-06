@@ -17,7 +17,7 @@ Upstream source links:
 
 ### VLESS outbound
 
-The pinned parser supports the simplified outbound form with `address`, `port`, `id`, `flow`, and `encryption` directly inside the VLESS outbound `settings`. The current builder's simplified shape is therefore intentional; it should not be rewritten to the older `vnext/users` form without a compatibility reason.
+The pinned parser supports both the simplified outbound form (`address`, `port`, `id`, `flow`, and `encryption` directly inside `settings`) and the explicit `vnext` / `users` form. The app uses the simplified form because it is directly documented and was the previously reviewed project format. The two forms must not be described as one valid and the other invalid for this pinned core.
 
 ### Android TUN
 
@@ -27,7 +27,7 @@ This binding is important to prevent Xray's own server connections from looping 
 
 ### Traffic routing
 
-The builder explicitly adds a field routing rule from inbound tag `android-tun` to outbound tag `vless-proxy`. Xray otherwise uses the first outbound as its fallback when no routing rule matches; the explicit rule makes the intended full-tunnel path auditable and testable. Android supplies DNS servers on the VPN interface, so DNS packets arriving through TUN are also forwarded through the VLESS outbound as ordinary UDP/TCP traffic. This is a configuration-level expectation, not proof against DNS leaks; device-level packet tests remain mandatory.
+The builder maps the share-link transport `ws` to Xray's JSON transport name `websocket`; the pinned parser does not accept `ws` as a transport name. TCP maps to `tcp`, and gRPC maps to `grpc`. The builder explicitly adds a field routing rule from inbound tag `android-tun` to outbound tag `vless-proxy`. Xray otherwise uses the first outbound as its fallback when no routing rule matches; the explicit rule makes the intended full-tunnel path auditable and testable. Android supplies DNS servers on the VPN interface, so DNS packets arriving through TUN are also forwarded through the VLESS outbound as ordinary UDP/TCP traffic. This is a configuration-level expectation, not proof against DNS leaks; device-level packet tests remain mandatory.
 
 ### REALITY
 
