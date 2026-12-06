@@ -53,6 +53,26 @@ class XrayFailureClassifierTest {
     }
 
     @Test
+    fun prioritizesWifiBindingPermissionFailureOverTunContext() {
+        val failure = IllegalStateException(
+            "tun inbound: autoOutboundsInterface bind: operation not permitted"
+        )
+        assertEquals(
+            "не удалось привязать Xray к Wi-Fi-интерфейсу",
+            XrayFailureClassifier.classify(failure)
+        )
+    }
+
+    @Test
+    fun identifiesExplicitTunDescriptorPermissionFailure() {
+        val failure = IllegalStateException("TUN file descriptor: operation not permitted")
+        assertEquals(
+            "Android запретил доступ к TUN-дескриптору",
+            XrayFailureClassifier.classify(failure)
+        )
+    }
+
+    @Test
     fun keepsUnknownNativeFailureGeneric() {
         val failure = IllegalStateException("private server detail")
         assertEquals("неуточнённая ошибка ядра", XrayFailureClassifier.classify(failure))
