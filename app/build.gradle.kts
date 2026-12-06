@@ -14,11 +14,18 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        manifestPlaceholders["appLabel"] = "ILYA-VPN"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
+        debug {
+            // Install the diagnostic build alongside the regular app without replacing it.
+            applicationIdSuffix = ".diagnostic"
+            versionNameSuffix = "-diagnostic"
+            manifestPlaceholders["appLabel"] = "ILYA-VPN ТЕСТ"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
