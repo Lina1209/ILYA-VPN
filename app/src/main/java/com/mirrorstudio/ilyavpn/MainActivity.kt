@@ -39,6 +39,7 @@ import androidx.core.content.ContextCompat
 import com.mirrorstudio.ilyavpn.config.VlessLink
 import com.mirrorstudio.ilyavpn.config.VlessParseException
 import com.mirrorstudio.ilyavpn.vpn.IlyaVpnService
+import com.mirrorstudio.ilyavpn.vpn.VpnProfileStore
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,7 +55,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun IlyaVpnHome() {
     val context = LocalContext.current
-    var vlessLink by remember { mutableStateOf("") }
+    var vlessLink by remember(context) {
+        mutableStateOf(VpnProfileStore.load(context).orEmpty())
+    }
     var pendingLink by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Ожидание подключения") }
 
@@ -131,7 +134,7 @@ private fun IlyaVpnHome() {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Вставьте ссылку конфигурации VLESS. Данные профиля обрабатываются на устройстве и не отправляются в приложение отдельно.",
+                text = "Вставьте ссылку конфигурации VLESS. Последний профиль сохраняется на устройстве в зашифрованном виде и подставляется при следующем запуске.",
                 style = MaterialTheme.typography.bodyMedium
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -146,6 +149,14 @@ private fun IlyaVpnHome() {
                 singleLine = false
             )
             Spacer(modifier = Modifier.height(16.dp))
+            if (vlessLink.isNotBlank()) {
+                Text(
+                    text = "Профиль сохранён на этом устройстве",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             Button(
                 onClick = {
                     try {

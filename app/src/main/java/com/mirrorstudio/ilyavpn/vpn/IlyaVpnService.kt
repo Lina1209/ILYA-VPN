@@ -57,6 +57,7 @@ class IlyaVpnService : VpnService() {
             ACTION_CONNECT -> {
                 val rawLink = intent.getStringExtra(EXTRA_VLESS_LINK)
                 startForeground(NOTIFICATION_ID, buildNotification("Подготовка VPN-туннеля"))
+                runCatching { VpnProfileStore.save(this, rawLink.orEmpty()) }
                 sendStatus("Подключение…")
                 if (rawLink.isNullOrBlank()) {
                     sendStatus("Не указана ссылка VLESS.")
@@ -81,9 +82,25 @@ class IlyaVpnService : VpnService() {
                     stopSelf(startId)
                 }
             }
+            null -> {
+                // START_STICKY may restart this service with a null Intent after
+                // process reclamation. Restore only a previously saved profile;
+                // never invent a connected state without rebuilding the tunnel.
+                val savedLink = VpnProfileStore.load(this)
+                if (!savedLink.isNullOrBlank() && engine == null && connectJob?.isActive != true) {
+                    startForeground(
+                        NOTIFICATION_ID,
+                        buildNotification("Восстанавливаем VPN-подключение")
+                    )
+                    sendStatus("Восстанавливаем VPN-подключение…")
+                    connectJob = serviceScope.launch { connect(savedLink, startId) }
+                } else if (engine == null && connectJob?.isActive != true) {
+                    stopSelf(startId)
+                }
+            }
             else -> stopSelf(startId)
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)
