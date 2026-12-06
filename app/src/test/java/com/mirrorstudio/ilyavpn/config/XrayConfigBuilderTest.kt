@@ -10,7 +10,7 @@ class XrayConfigBuilderTest {
     private val uuid = "123e4567-e89b-12d3-a456-426614174000"
 
     @Test
-    fun buildsCanonicalVlessOutboundAndBindsPhysicalInterface() {
+    fun buildsPinnedSimplifiedVlessOutboundAndBindsPhysicalInterface() {
         val profile = VlessLink.parse(
             "vless://$uuid@vpn.example.com:443?type=tcp&security=tls&sni=cdn.example.com"
         )
@@ -18,19 +18,15 @@ class XrayConfigBuilderTest {
         val config = JSONObject(XrayConfigBuilder.build(profile, "wlan0"))
         val outbound = config.getJSONArray("outbounds").getJSONObject(0)
         val settings = outbound.getJSONObject("settings")
-        val server = settings.getJSONArray("vnext").getJSONObject(0)
-        val user = server.getJSONArray("users").getJSONObject(0)
         val tun = config.getJSONArray("inbounds").getJSONObject(0)
             .getJSONObject("settings")
 
         assertEquals("vless", outbound.getString("protocol"))
-        assertEquals("vpn.example.com", server.getString("address"))
-        assertEquals(443, server.getInt("port"))
-        assertEquals(uuid, user.getString("id"))
-        assertEquals("none", user.getString("encryption"))
-        assertFalse(settings.has("address"))
-        assertFalse(settings.has("id"))
-        assertFalse(settings.has("port"))
+        assertEquals("vpn.example.com", settings.getString("address"))
+        assertEquals(443, settings.getInt("port"))
+        assertEquals(uuid, settings.getString("id"))
+        assertEquals("none", settings.getString("encryption"))
+        assertFalse(settings.has("vnext"))
         assertEquals("wlan0", tun.getString("autoOutboundsInterface"))
         assertEquals(1500, tun.getInt("mtu"))
 
@@ -41,7 +37,7 @@ class XrayConfigBuilderTest {
     }
 
     @Test
-    fun placesVisionFlowInsideVlessUser() {
+    fun keepsVisionFlowInPinnedSimplifiedVlessSettings() {
         val profile = VlessLink.parse(
             "vless://$uuid@vpn.example.com:443?type=tcp&security=reality" +
                 "&sni=cdn.example.com" +
@@ -52,11 +48,8 @@ class XrayConfigBuilderTest {
         val config = JSONObject(XrayConfigBuilder.build(profile, "wlan0"))
         val settings = config.getJSONArray("outbounds").getJSONObject(0)
             .getJSONObject("settings")
-        val user = settings.getJSONArray("vnext").getJSONObject(0)
-            .getJSONArray("users").getJSONObject(0)
 
-        assertEquals("xtls-rprx-vision", user.getString("flow"))
-        assertFalse(settings.has("flow"))
+        assertEquals("xtls-rprx-vision", settings.getString("flow"))
     }
 
     @Test
@@ -102,17 +95,22 @@ class XrayConfigBuilderTest {
     }
 
     @Test
-    fun includesWebSocketAndGrpcTransportSettings() {
+    fun mapsWebSocketTransportToXraysExpectedName() {
         val wsProfile = VlessLink.parse(
             "vless://$uuid@vpn.example.com:443?type=ws&security=tls" +
                 "&host=cdn.example.com&path=%2Fedge"
         )
         val wsConfig = JSONObject(XrayConfigBuilder.build(wsProfile, "wlan0"))
-        val wsStream = wsConfig.getJSONArray("outbounds").getJSONObject(0)
-            .getJSONObject("streamSettings")
+        val wsOutbound = wsConfig.getJSONArray("outbounds").getJSONObject(0)
+        val wsStream = wsOutbound.getJSONObject("streamSettings")
+
+        assertEquals("websocket", wsStream.getString("network"))
         assertEquals("/edge", wsStream.getJSONObject("wsSettings").getString("path"))
         assertEquals("cdn.example.com", wsStream.getJSONObject("wsSettings").getString("host"))
+    }
 
+    @Test
+    fun includesGrpcTransportSettings() {
         val grpcProfile = VlessLink.parse(
             "vless://$uuid@vpn.example.com:443?type=grpc&security=tls" +
                 "&serviceName=tunnel&authority=cdn.example.com"
@@ -120,6 +118,8 @@ class XrayConfigBuilderTest {
         val grpcConfig = JSONObject(XrayConfigBuilder.build(grpcProfile, "wlan0"))
         val grpcStream = grpcConfig.getJSONArray("outbounds").getJSONObject(0)
             .getJSONObject("streamSettings")
+
+        assertEquals("grpc", grpcStream.getString("network"))
         assertEquals("tunnel", grpcStream.getJSONObject("grpcSettings").getString("serviceName"))
         assertEquals("cdn.example.com", grpcStream.getJSONObject("grpcSettings").getString("authority"))
     }
