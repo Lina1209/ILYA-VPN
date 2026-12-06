@@ -23,12 +23,21 @@ object XrayConfigBuilder {
             "Для безопасного подключения VLESS требуется TLS или Reality"
         }
 
-        val outboundSettings = JSONObject()
-            .put("address", profile.address)
-            .put("port", profile.port)
+        // Xray VLESS outbound expects settings.vnext[] -> users[].
+        // The UUID, encryption and optional Vision flow belong to the user entry,
+        // not directly to the outbound settings object.
+        val user = JSONObject()
             .put("id", profile.id)
             .put("encryption", "none")
-        profile.flow?.let { outboundSettings.put("flow", it) }
+        profile.flow?.let { user.put("flow", it) }
+
+        val server = JSONObject()
+            .put("address", profile.address)
+            .put("port", profile.port)
+            .put("users", JSONArray().put(user))
+
+        val outboundSettings = JSONObject()
+            .put("vnext", JSONArray().put(server))
 
         val streamSettings = JSONObject()
             .put("network", when (profile.transport) {
