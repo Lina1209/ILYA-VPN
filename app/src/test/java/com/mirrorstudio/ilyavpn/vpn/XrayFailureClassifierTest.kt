@@ -56,7 +56,7 @@ class XrayFailureClassifierTest {
     fun identifiesRejectedTunDescriptor() {
         val failure = IllegalStateException("tun inbound: bad file descriptor")
         assertEquals(
-            "Android отклонил дескриптор TUN",
+            "Android получил недействительный TUN-дескриптор",
             XrayFailureClassifier.classify(failure)
         )
     }
