@@ -67,7 +67,10 @@ class XrayFailureClassifierTest {
         )
     }
 
-    /** Only an explicit TUN file-descriptor permission error gets this label. */
+    /**
+     * The descriptor-specific label requires an explicit file-descriptor
+     * indicator; a generic "tun" context is not sufficient.
+     */
     @Test
     fun identifiesExplicitTunDescriptorPermissionFailure() {
         val failure = IllegalStateException("TUN file descriptor: operation not permitted")
