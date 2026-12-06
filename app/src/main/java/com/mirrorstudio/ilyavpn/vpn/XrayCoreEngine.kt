@@ -140,13 +140,15 @@ internal object XrayFailureClassifier {
                 ("bad file descriptor" in messages || "badf" in messages) ->
                 "Android отклонил дескриптор TUN"
 
-            ("tun" in messages || "file descriptor" in messages) &&
+            ("autooutboundsinterface" in messages || "outbound interface" in messages || "bindtodevice" in messages) &&
+                ("no such device" in messages || "network is down" in messages ||
+                    "cannot assign requested address" in messages || "operation not permitted" in messages ||
+                    "permission denied" in messages) ->
+                "не удалось привязать Xray к Wi-Fi-интерфейсу"
+
+            ("file descriptor" in messages || "tun fd" in messages || "tunfd" in messages || "xray.tun.fd" in messages) &&
                 ("operation not permitted" in messages || "permission denied" in messages) ->
                 "Android запретил доступ к TUN-дескриптору"
-
-            ("autooutboundsinterface" in messages || "outbound interface" in messages || "bindtodevice" in messages) &&
-                ("no such device" in messages || "network is down" in messages || "cannot assign requested address" in messages) ->
-                "не удалось привязать Xray к Wi-Fi-интерфейсу"
 
             "failed to build inbound config" in messages ||
                 "failed to build inbound handler for protocol tun" in messages ||
