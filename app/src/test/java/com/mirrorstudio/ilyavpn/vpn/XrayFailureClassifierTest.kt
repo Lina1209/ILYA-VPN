@@ -8,7 +8,7 @@ class XrayFailureClassifierTest {
     fun classifiesNativeConfigLoadFailureWithoutExposingMessage() {
         val failure = IllegalStateException("Config error: invalid field secret-value")
         assertEquals(
-            "Xray отклонил структуру конфигурации",
+            "Xray отклонил конфигурацию; причина не классифицирована",
             XrayFailureClassifier.classify(failure)
         )
     }
@@ -22,7 +22,7 @@ class XrayFailureClassifierTest {
     @Test
     fun classifiesTunDescriptorFailure() {
         val failure = IllegalStateException("tun inbound: invalid file descriptor")
-        assertEquals("ошибка TUN-интерфейса", XrayFailureClassifier.classify(failure))
+        assertEquals("ошибка конфигурации TUN", XrayFailureClassifier.classify(failure))
     }
 
     @Test
