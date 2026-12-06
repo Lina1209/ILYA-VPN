@@ -22,7 +22,25 @@ class XrayFailureClassifierTest {
     @Test
     fun classifiesTunDescriptorFailure() {
         val failure = IllegalStateException("tun inbound: invalid file descriptor")
-        assertEquals("ошибка конфигурации TUN", XrayFailureClassifier.classify(failure))
+        assertEquals("Android получил недействительный TUN-дескриптор", XrayFailureClassifier.classify(failure))
+    }
+
+    @Test
+    fun identifiesAndroidTunIoctlFailure() {
+        val failure = IllegalStateException("tun inbound: inappropriate ioctl for device")
+        assertEquals(
+            "Android не смог выполнить проверку TUN-интерфейса через ioctl",
+            XrayFailureClassifier.classify(failure)
+        )
+    }
+
+    @Test
+    fun doesNotMislabelGenericTunInboundConstructionFailureAsConfigError() {
+        val failure = IllegalStateException("failed to build inbound config for protocol tun")
+        assertEquals(
+            "Xray не смог создать TUN-вход; причина не классифицирована",
+            XrayFailureClassifier.classify(failure)
+        )
     }
 
     @Test
