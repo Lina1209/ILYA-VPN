@@ -110,6 +110,21 @@ class XrayFailureClassifierTest {
         )
     }
 
+
+    @Test
+    fun safeDetailKeepsNativeReasonButRedactsProfileSecrets() {
+        val failure = IllegalStateException(
+            "failed to build inbound handler for protocol tun: " +
+                "serverName=fi.example.net address=203.0.113.8 " +
+                "id=123e4567-e89b-12d3-a456-426614174000"
+        )
+        val detail = XrayFailureClassifier.safeDetail(failure)
+        org.junit.Assert.assertTrue(detail.contains("failed to build inbound handler for protocol tun"))
+        org.junit.Assert.assertFalse(detail.contains("fi.example.net"))
+        org.junit.Assert.assertFalse(detail.contains("203.0.113.8"))
+        org.junit.Assert.assertFalse(detail.contains("123e4567-e89b-12d3-a456-426614174000"))
+    }
+
     @Test
     fun keepsUnknownNativeFailureGeneric() {
         val failure = IllegalStateException("private server detail")
