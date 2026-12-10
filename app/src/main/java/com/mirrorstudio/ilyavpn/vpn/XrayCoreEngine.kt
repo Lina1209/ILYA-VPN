@@ -63,7 +63,11 @@ class XrayCoreEngine(context: Context) : VpnEngine {
                     // Preserve the original startup error.
                 }
                 if (failure is CancellationException) throw failure
-                throw XrayStartupFailure(XrayFailureClassifier.classify(failure), failure)
+                throw XrayStartupFailure(
+                    XrayFailureClassifier.classify(failure),
+                    XrayFailureClassifier.safeDetail(failure),
+                    failure
+                )
             }
         }
     }
@@ -106,10 +110,32 @@ class XrayCoreEngine(context: Context) : VpnEngine {
  */
 internal class XrayStartupFailure(
     val safeReason: String,
+    val safeDetail: String,
     cause: Throwable
 ) : Exception(safeReason, cause)
 
 internal object XrayFailureClassifier {
+    fun safeDetail(failure: Throwable): String {
+        val raw = generateSequence(failure) { it.cause }
+            .mapNotNull { it.message }
+            .joinToString(" | ")
+        if (raw.isBlank()) return "текст нативной ошибки отсутствует"
+
+        // Native config errors can echo profile values. Remove links, identifiers,
+        // addresses, hostnames, credentials, and long key-like strings before UI display.
+        return raw
+            .replace(Regex("(?i)vless://\\S+"), "vless://[скрыто]")
+            .replace(Regex("(?i)(password|publickey|shortid|servername|address|host|uuid|id)\\s*[:=]\\s*[^,;\\s}]+"), "$1=[скрыто]")
+            .replace(Regex("(?i)\\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\\b"), "[идентификатор скрыт]")
+            .replace(Regex("\\b(?:[0-9]{1,3}\\.){3}[0-9]{1,3}\\b"), "[адрес скрыт]")
+            .replace(Regex("(?i)\\b(?:[a-z0-9-]+\\.)+[a-z]{2,}\\b"), "[имя узла скрыто]")
+            .replace(Regex("\\b[A-Za-z0-9_+/=-]{32,}\\b"), "[ключ скрыт]")
+            .replace(Regex("/data/(?:user|app)/[^\\s,;]+"), "[путь скрыт]")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .take(260)
+    }
+
     fun classify(failure: Throwable): String {
         val messages = generateSequence(failure) { it.cause }
             .mapNotNull { it.message }
@@ -133,12 +159,22 @@ internal object XrayFailureClassifier {
                 "failed to build outbound handler for protocol vless" in messages ->
                 "ошибка параметров VLESS"
 
+            "inappropriate ioctl for device" in messages ||
+                "inappropriate ioctl" in messages ||
+                "not a typewriter" in messages ->
+                "Android не смог выполнить проверку TUN-интерфейса через ioctl"
+
             "tungetiff" in messages || "get tun interface name" in messages ->
                 "Android не смог прочитать имя TUN-интерфейса"
 
-            ("tun" in messages || "file descriptor" in messages || "fd " in messages) &&
-                ("bad file descriptor" in messages || "badf" in messages) ->
-                "Android отклонил дескриптор TUN"
+            ("tun" in messages || "file descriptor" in messages || "fd " in messages ||
+                "xray.tun.fd" in messages) &&
+                ("bad file descriptor" in messages || "badf" in messages ||
+                    "invalid file descriptor" in messages || "invalid xray.tun.fd" in messages) ->
+                "Android получил недействительный TUN-дескриптор"
+
+            "invalid argument" in messages && ("tun" in messages || "file descriptor" in messages) ->
+                "Android отклонил операцию с TUN-дескриптором (invalid argument)"
 
             ("autooutboundsinterface" in messages || "outbound interface" in messages || "bindtodevice" in messages) &&
                 ("no such device" in messages || "network is down" in messages ||
@@ -150,10 +186,22 @@ internal object XrayFailureClassifier {
                 ("operation not permitted" in messages || "permission denied" in messages) ->
                 "Android запретил доступ к TUN-дескриптору"
 
-            "failed to build inbound config" in messages ||
+            // AndroidLibXrayLite constructs the Android TUN from the FD while
+            // Xray builds the inbound. Some native syscall errors contain only
+            // EPERM/EACCES and omit the descriptor name, so classify them only
+            // when the nested error explicitly identifies the TUN inbound.
+            ("failed to build inbound config" in messages ||
                 "failed to build inbound handler for protocol tun" in messages ||
-                ("tun" in messages && listOf("invalid", "unsupported", "not set").any { it in messages }) ->
-                "ошибка конфигурации TUN"
+                "failed to load inbound detour config for protocol tun" in messages) &&
+                ("operation not permitted" in messages || "permission denied" in messages) ->
+                "Android запретил Xray доступ к TUN-дескриптору при создании входа"
+
+            "failed to build inbound config" in messages ||
+                "failed to build inbound handler for protocol tun" in messages ->
+                "Xray не смог создать TUN-вход; причина не классифицирована"
+
+            ("tun" in messages && listOf("invalid", "unsupported", "not set").any { it in messages }) ->
+                "ошибка параметров TUN"
 
             "failed to build routing configuration" in messages ||
                 "invalid field rule" in messages ||

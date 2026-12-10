@@ -38,7 +38,7 @@ The generated Java API in the published AAR was inspected in GitHub Actions usin
 - The release commit is reported by GitHub as unsigned. This is not proof of maliciousness, but it means the commit has no verified cryptographic signature. Record that fact in the supply-chain review.
 - The AAR is large and contains native code. Do not commit it blindly or package it until ABI contents, origin, checksum, license notices, and generated API are checked.
 - Prefer a reproducible source build from the pinned commit. If using the published AAR for a controlled evaluation, independently verify the SHA-256 and archive the release metadata.
-- The app Gradle module now declares the pinned local AAR, and `scripts/fetch-xray-aar.sh` downloads it only after checking the pinned SHA-256. The Android CI runs this script before compilation. The Kotlin adapter, TUN routing, and real VPN connection are still not implemented or validated.
+- The app Gradle module declares the pinned local AAR, and `scripts/fetch-xray-aar.sh` downloads it only after checking the pinned SHA-256. The Android CI runs this script before compilation. The Kotlin adapter, VLESS configuration mapping, Android TUN routing, and lifecycle integration are implemented in the current development branch and covered by automated build/unit checks. A successful live VLESS connection and packet-level traffic/leak verification on a physical Android device remain unconfirmed.
 
 ## Decision
 
