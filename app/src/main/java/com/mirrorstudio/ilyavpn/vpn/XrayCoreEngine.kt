@@ -63,7 +63,11 @@ class XrayCoreEngine(context: Context) : VpnEngine {
                     // Preserve the original startup error.
                 }
                 if (failure is CancellationException) throw failure
-                throw XrayStartupFailure(XrayFailureClassifier.classify(failure), failure)
+                throw XrayStartupFailure(
+                    XrayFailureClassifier.classify(failure),
+                    XrayFailureClassifier.safeDetail(failure),
+                    failure
+                )
             }
         }
     }
@@ -106,10 +110,32 @@ class XrayCoreEngine(context: Context) : VpnEngine {
  */
 internal class XrayStartupFailure(
     val safeReason: String,
+    val safeDetail: String,
     cause: Throwable
 ) : Exception(safeReason, cause)
 
 internal object XrayFailureClassifier {
+    fun safeDetail(failure: Throwable): String {
+        val raw = generateSequence(failure) { it.cause }
+            .mapNotNull { it.message }
+            .joinToString(" | ")
+        if (raw.isBlank()) return "текст нативной ошибки отсутствует"
+
+        // Native config errors can echo profile values. Remove links, identifiers,
+        // addresses, hostnames, credentials, and long key-like strings before UI display.
+        return raw
+            .replace(Regex("(?i)vless://\\\\S+"), "vless://[скрыто]")
+            .replace(Regex("(?i)(password|publickey|shortid|servername|address|host|uuid|id)\\\\s*[:=]\\\\s*[^,;\\\\s}]+"), "$1=[скрыто]")
+            .replace(Regex("(?i)\\\\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\\\\b"), "[идентификатор скрыт]")
+            .replace(Regex("\\\\b(?:[0-9]{1,3}\\\\.){3}[0-9]{1,3}\\\\b"), "[адрес скрыт]")
+            .replace(Regex("(?i)\\\\b(?:[a-z0-9-]+\\\\.)+[a-z]{2,}\\\\b"), "[имя узла скрыто]")
+            .replace(Regex("\\\\b[A-Za-z0-9_+/=-]{32,}\\\\b"), "[ключ скрыт]")
+            .replace(Regex("/data/(?:user|app)/[^\\\\s,;]+"), "[путь скрыт]")
+            .replace(Regex("\\\\s+"), " ")
+            .trim()
+            .take(260)
+    }
+
     fun classify(failure: Throwable): String {
         val messages = generateSequence(failure) { it.cause }
             .mapNotNull { it.message }
