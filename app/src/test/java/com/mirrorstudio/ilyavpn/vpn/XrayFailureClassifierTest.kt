@@ -99,6 +99,18 @@ class XrayFailureClassifierTest {
     }
 
     @Test
+    fun identifiesPermissionFailureWhileXrayBuildsAndroidTunInbound() {
+        val failure = IllegalStateException(
+            "failed to build inbound config with tag android-tun: " +
+                "failed to build inbound handler for protocol tun: operation not permitted"
+        )
+        assertEquals(
+            "Android запретил Xray доступ к TUN-дескриптору при создании входа",
+            XrayFailureClassifier.classify(failure)
+        )
+    }
+
+    @Test
     fun keepsUnknownNativeFailureGeneric() {
         val failure = IllegalStateException("private server detail")
         assertEquals("неуточнённая ошибка ядра", XrayFailureClassifier.classify(failure))
