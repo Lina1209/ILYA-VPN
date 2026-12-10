@@ -160,6 +160,16 @@ internal object XrayFailureClassifier {
                 ("operation not permitted" in messages || "permission denied" in messages) ->
                 "Android запретил доступ к TUN-дескриптору"
 
+            // AndroidLibXrayLite constructs the Android TUN from the FD while
+            // Xray builds the inbound. Some native syscall errors contain only
+            // EPERM/EACCES and omit the descriptor name, so classify them only
+            // when the nested error explicitly identifies the TUN inbound.
+            ("failed to build inbound config" in messages ||
+                "failed to build inbound handler for protocol tun" in messages ||
+                "failed to load inbound detour config for protocol tun" in messages) &&
+                ("operation not permitted" in messages || "permission denied" in messages) ->
+                "Android запретил Xray доступ к TUN-дескриптору при создании входа"
+
             "failed to build inbound config" in messages ||
                 "failed to build inbound handler for protocol tun" in messages ->
                 "Xray не смог создать TUN-вход; причина не классифицирована"
