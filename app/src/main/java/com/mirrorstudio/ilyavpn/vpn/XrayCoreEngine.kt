@@ -124,14 +124,14 @@ internal object XrayFailureClassifier {
         // Native config errors can echo profile values. Remove links, identifiers,
         // addresses, hostnames, credentials, and long key-like strings before UI display.
         return raw
-            .replace(Regex("(?i)vless://\\\\S+"), "vless://[скрыто]")
-            .replace(Regex("(?i)(password|publickey|shortid|servername|address|host|uuid|id)\\\\s*[:=]\\\\s*[^,;\\\\s}]+"), "$1=[скрыто]")
-            .replace(Regex("(?i)\\\\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\\\\b"), "[идентификатор скрыт]")
-            .replace(Regex("\\\\b(?:[0-9]{1,3}\\\\.){3}[0-9]{1,3}\\\\b"), "[адрес скрыт]")
-            .replace(Regex("(?i)\\\\b(?:[a-z0-9-]+\\\\.)+[a-z]{2,}\\\\b"), "[имя узла скрыто]")
-            .replace(Regex("\\\\b[A-Za-z0-9_+/=-]{32,}\\\\b"), "[ключ скрыт]")
-            .replace(Regex("/data/(?:user|app)/[^\\\\s,;]+"), "[путь скрыт]")
-            .replace(Regex("\\\\s+"), " ")
+            .replace(Regex("(?i)vless://\\S+"), "vless://[скрыто]")
+            .replace(Regex("(?i)(password|publickey|shortid|servername|address|host|uuid|id)\\s*[:=]\\s*[^,;\\s}]+"), "$1=[скрыто]")
+            .replace(Regex("(?i)\\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\\b"), "[идентификатор скрыт]")
+            .replace(Regex("\\b(?:[0-9]{1,3}\\.){3}[0-9]{1,3}\\b"), "[адрес скрыт]")
+            .replace(Regex("(?i)\\b(?:[a-z0-9-]+\\.)+[a-z]{2,}\\b"), "[имя узла скрыто]")
+            .replace(Regex("\\b[A-Za-z0-9_+/=-]{32,}\\b"), "[ключ скрыт]")
+            .replace(Regex("/data/(?:user|app)/[^\\s,;]+"), "[путь скрыт]")
+            .replace(Regex("\\s+"), " ")
             .trim()
             .take(260)
     }
