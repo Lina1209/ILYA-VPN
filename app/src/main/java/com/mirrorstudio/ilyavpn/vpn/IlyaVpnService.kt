@@ -235,13 +235,14 @@ class IlyaVpnService : VpnService() {
             throw failure
         } catch (failure: Exception) {
             // Only fixed diagnostic labels are exposed; native messages may contain server data.
-            val safeFailure = (failure as? XrayStartupFailure)?.safeReason
-                ?: failure.javaClass.simpleName
+            val startupFailure = failure as? XrayStartupFailure
+            val safeFailure = startupFailure?.safeReason ?: failure.javaClass.simpleName
+            val safeDetail = startupFailure?.safeDetail ?: "детали недоступны"
             Log.e(TAG, "VPN startup failed at stage=$diagnosticStage; reason=$safeFailure")
             withContext(NonCancellable) {
                 disconnectResources()
             }
-            sendStatus("Не удалось запустить туннель. Этап: $diagnosticStage ($safeFailure).")
+            sendStatus("Не удалось запустить туннель. Этап: $diagnosticStage ($safeFailure). Диагностика: $safeDetail.")
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }
