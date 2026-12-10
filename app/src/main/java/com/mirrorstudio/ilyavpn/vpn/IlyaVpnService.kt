@@ -12,6 +12,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import com.mirrorstudio.ilyavpn.config.VlessLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +58,7 @@ class IlyaVpnService : VpnService() {
             ACTION_CONNECT -> {
                 val rawLink = intent.getStringExtra(EXTRA_VLESS_LINK)
                 startForeground(NOTIFICATION_ID, buildNotification("Подготовка VPN-туннеля"))
+                runCatching { VpnProfileStore.save(this, rawLink.orEmpty()) }
                 sendStatus("Подключение…")
                 if (rawLink.isNullOrBlank()) {
                     sendStatus("Не указана ссылка VLESS.")
@@ -81,9 +83,25 @@ class IlyaVpnService : VpnService() {
                     stopSelf(startId)
                 }
             }
+            null -> {
+                // START_STICKY may restart this service with a null Intent after
+                // process reclamation. Restore only a previously saved profile;
+                // never invent a connected state without rebuilding the tunnel.
+                val savedLink = VpnProfileStore.load(this)
+                if (!savedLink.isNullOrBlank() && engine == null && connectJob?.isActive != true) {
+                    startForeground(
+                        NOTIFICATION_ID,
+                        buildNotification("Восстанавливаем VPN-подключение")
+                    )
+                    sendStatus("Восстанавливаем VPN-подключение…")
+                    connectJob = serviceScope.launch { connect(savedLink, startId) }
+                } else if (engine == null && connectJob?.isActive != true) {
+                    stopSelf(startId)
+                }
+            }
             else -> stopSelf(startId)
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)
@@ -119,6 +137,7 @@ class IlyaVpnService : VpnService() {
     }
 
     private suspend fun connect(rawLink: String, startId: Int) {
+        var diagnosticStage = "подготовка"
         try {
             disconnectResources()
             // The cleanup above invalidates callbacks from the previous run.
@@ -126,7 +145,9 @@ class IlyaVpnService : VpnService() {
             val generation = connectionGeneration.get()
             networkFailureStarted.set(false)
 
+            diagnosticStage = "разбор профиля"
             val profile = VlessLink.parse(rawLink)
+            diagnosticStage = "проверка сети"
             val connectivity = getSystemService(ConnectivityManager::class.java)
             val network = connectivity.activeNetwork
                 ?: error("Нет доступной физической сети")
@@ -153,6 +174,7 @@ class IlyaVpnService : VpnService() {
             // Android may report a virtual VPN as the app's default network.
             monitorPhysicalNetwork(connectivity, network, generation)
 
+            diagnosticStage = "создание TUN-интерфейса Android"
             val establishedTun = Builder()
                 .setSession("ILYA VPN")
                 .setMtu(TUN_MTU)
@@ -171,14 +193,17 @@ class IlyaVpnService : VpnService() {
             // Network.bindSocket API, so VpnService.setUnderlyingNetworks()
             // would report a binding mode this engine does not actually use.
 
+            diagnosticStage = "инициализация ядра Xray"
             val activeEngine = XrayCoreEngine(this)
             engine = activeEngine
+            diagnosticStage = "запуск ядра Xray"
             activeEngine.start(
                 config = profile,
                 tunFileDescriptor = establishedTun.fd,
                 underlyingInterfaceName = interfaceName
             )
 
+            diagnosticStage = "проверка соединения через Xray"
             updateNotification("Туннель запущен; проверяем связь…")
             sendStatus("Туннель запущен; проверяем связь…")
 
@@ -208,11 +233,13 @@ class IlyaVpnService : VpnService() {
             }
             sendStatus("Подключение отменено")
             throw failure
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            // Never log the VLESS URI, generated Xray JSON, UUID, public key or raw exception message.
+            Log.e(TAG, "VPN startup failed at stage=$diagnosticStage; exception=${failure.javaClass.simpleName}")
             kotlinx.coroutines.withContext(NonCancellable) {
                 disconnectResources()
             }
-            sendStatus("Не удалось запустить туннель. Проверьте профиль и сеть.")
+            sendStatus("Не удалось запустить туннель. Этап: $diagnosticStage (${failure.javaClass.simpleName}).")
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }
@@ -385,6 +412,7 @@ class IlyaVpnService : VpnService() {
         const val ACTION_STATUS = "com.mirrorstudio.ilyavpn.action.STATUS"
         const val EXTRA_STATUS = "com.mirrorstudio.ilyavpn.extra.STATUS"
 
+        private const val TAG = "IlyaVpnService"
         private const val CHANNEL_ID = "ilya_vpn_status"
         private const val NOTIFICATION_ID = 1001
         private const val TUN_MTU = 1500
